@@ -3,10 +3,10 @@ import matplotlib.pyplot as plt
 
 correspondance1 = {
     "ref_values": {"label": "Valeur de Reference"},
-    "sobolPF": {"label": "Pick-Freeze", "color": "#FFFF00", "position": 5},
-    "sobolRanks": {"label": "Rangs", "color": "#00FF00", "position": 4},
-    "sobolRanksISCV": {"label": "Rangs IS-CV", "color": "#FF00FF", "position": 2},
-    "sobolRanksMEaISCV": {
+    "pick_freeze": {"label": "Pick-Freeze", "color": "#FFFF00", "position": 5},
+    "ranks": {"label": "Rangs", "color": "#00FF00", "position": 4},
+    "iscv_ranks": {"label": "Rangs IS-CV", "color": "#FF00FF", "position": 2},
+    "meaiscv_ranks": {
         "label": "Rangs MEaISCV",
         "color": "#FF00B3",
         "position": 3,
@@ -46,7 +46,7 @@ def customize_boxplot(bp, face_color):
         median.set(color="black", linewidth=3)
 
 
-def plot_boxplots(file, title):
+def plot_boxplots(data, title=None):
     """
 
 
@@ -68,8 +68,8 @@ def plot_boxplots(file, title):
 
     """
 
-    data = np.load(file)
-    data = dict(data)
+    # data = np.load(file)
+    # data = dict(data)
 
     nb_data = len(data)
 

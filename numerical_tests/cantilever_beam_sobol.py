@@ -11,13 +11,13 @@ import warnings
 
 warnings.filterwarnings("ignore", module="scipy")
 
-from SobolRanks_ISCV.Sobol_estimation_ranks import (
+from gsa_iscv.Sobol_estimation_ranks import (
     sobol_MEaISCV_ranks,
     sobol_ISCV_1step,
     learn_parameters,
 )
 
-from plot_figures import plot_boxplots
+from gsa_iscv.utils.plot_figures import plot_boxplots
 
 from tqdm import tqdm
 

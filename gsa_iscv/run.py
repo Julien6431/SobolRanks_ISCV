@@ -22,6 +22,7 @@ def get_method(cfg: DictConfig):
 def main(cfg: DictConfig):
     method = get_method(cfg)
     method.run_experiment()
+    method.save_fig()
 
 
 if __name__ == "__main__":
