@@ -2,10 +2,10 @@ import openturns as ot
 import openturns.experimental as otexp
 import numpy as np
 
-from multiple_expectations_algorithms.Sobol_estimation_ranks import (
-    sobol_MEaISCV_ranks,
-    sobol_ISCV_1step,
+from ..multiple_expectations_algorithms import (
     learn_parameters,
+    closed_sobol_ISCV_ranks,
+    closed_sobol_MEaISCV_ranks,
 )
 
 
@@ -15,12 +15,12 @@ class SobolRanks:
         self.Y = Y
         self.mySobol = otexp.RankSobolSensitivityAlgorithm(self.X, self.Y)
 
-    def get_sobol(self):
+    def get_indices(self):
         return np.array(self.mySobol.getFirstOrderIndices())
 
 
 class SobolSaltelli:
-    def __init__(self, phi, input_distr, N):
+    def __init__(self, phi, input_distr, N, **kwargs):
         self.phi = phi
         self.input_distr = input_distr
         self.N = N
@@ -31,12 +31,12 @@ class SobolSaltelli:
         outputDesign = self.phi(inputDesign)
         return ot.SaltelliSensitivityAlgorithm(inputDesign, outputDesign, self.N)
 
-    def get_sobol(self):
+    def get_indices(self):
         return np.array(self.mySobol.getFirstOrderIndices())
 
 
 class SobolMEaISCV:
-    def __init__(self):
+    def __init__(self, **kwargs):
         pass
 
 
@@ -49,12 +49,12 @@ class SobolMEaISCVRanks:
         self.expectations = self._build()
 
     def _build(self):
-        hat_I_MEaISCV = sobol_MEaISCV_ranks(
+        hat_I_MEaISCV = closed_sobol_MEaISCV_ranks(
             self.phi, self.weights, self.input_distr, N_max=self.N
         )
         return hat_I_MEaISCV
 
-    def get_sobol(self):
+    def get_indices(self):
         esp_phi_MEaISCV = self.expectations[-2]
         var_phi_MEaISCV = self.expectations[-1] - esp_phi_MEaISCV**2
         return (self.expectations[:-2] - esp_phi_MEaISCV**2) / var_phi_MEaISCV
@@ -72,7 +72,7 @@ class SobolISCVRanks:
         g_thetas, g_alpha_star, beta_stars = learn_parameters(
             self.phi, self.input_distr, self.N
         )
-        hat_I, _ = sobol_ISCV_1step(
+        hat_I, _ = closed_sobol_ISCV_ranks(
             self.phi,
             self.input_distr,
             self.N,
@@ -84,7 +84,7 @@ class SobolISCVRanks:
 
         return hat_I
 
-    def get_sobol(self):
+    def get_indices(self):
         esp_phi_MEaISCV = self.expectations[-2]
         var_phi_MEaISCV = self.expectations[-1] - esp_phi_MEaISCV**2
         return (self.expectations[:-2] - esp_phi_MEaISCV**2) / var_phi_MEaISCV

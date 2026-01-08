@@ -1,0 +1,13 @@
+_target_: gsa_iscv.experiments.sobol_experiment.SobolExperiment
+estimators:
+  - ranks
+  - pick_freeze
+  - iscv_ranks
+  - meaiscv_ranks
+N: ${N}
+n_rep: ${n_rep}
+test_case:
+  _target_: gsa_iscv.numerical_examples.TestCases.TestCase
+  N_ref: 1000000
+  method_sobol: ranks
+  name: cantilever_beam

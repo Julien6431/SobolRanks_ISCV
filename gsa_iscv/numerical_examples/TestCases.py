@@ -1,13 +1,14 @@
 import numpy as np
 import openturns as ot
-import openturns.experimental as otexp
-from test_cases import cantilever_beam, sobol_function
+from .test_cases import cantilever_beam, sobol_function
 from datetime import datetime
+
+from ..methods import SobolRanks, SobolSaltelli
 
 
 class TestCase:
-    def __init__(self, N=10**6, method_sobol="PF", **kwargs):
-        self.name = kwargs.get("name", None)
+    def __init__(self, N_ref=10**6, method_sobol="PF", **kwargs):
+        self.name = kwargs.get("name", "cantilever_beam")
         if self.name not in ["cantilever_beam", "sobol_g"]:
             phi = kwargs.get("phi")
             input_distr = kwargs.get("input_distr")
@@ -33,15 +34,13 @@ class TestCase:
             self.input_distr = input_distr
 
         self.dim = input_distr.getDimension()
-        self.compute_reference_values(N=N, method=method_sobol)
+        self.compute_reference_values(N=N_ref, method=method_sobol)
 
     def compute_reference_values(self, N, method, compute_exp=True):
         if method == "ranks":
             X = self.input_distr.getSample(N)
             Y = self.phi(X)
-            mySobol = otexp.RankSobolSensitivityAlgorithm(X, Y)
-            indices_ot = mySobol.getFirstOrderIndices()
-            self.FirstOrderSobolIndices = np.array(indices_ot)
+            self.FirstOrderSobolIndices = SobolRanks(X, Y).get_indices()
             if compute_exp:
                 self.expectations = []
                 Ynp = np.array(Y)
@@ -54,14 +53,9 @@ class TestCase:
                 self.expectations.append(np.mean(Ynp**2))
 
         elif method == "PF":
-            inputDesign = ot.SobolIndicesExperiment(self.input_distr, N).generate()
-            outputDesign = self.phi(inputDesign)
-            sensitivityAnalysis = ot.SaltelliSensitivityAlgorithm(
-                inputDesign, outputDesign, N
-            )
-            self.FirstOrderSobolIndices = np.array(
-                sensitivityAnalysis.getFirstOrderIndices()
-            )
+            self.FirstOrderSobolIndices = SobolSaltelli(
+                self.phi, self.input_distr, N
+            ).get_indices()
 
     def get_Sobol_refValues(self):
         return self.FirstOrderSobolIndices

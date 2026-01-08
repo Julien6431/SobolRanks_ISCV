@@ -1,0 +1,10 @@
+defaults:
+  - hydra: default
+  - paths: default
+  - experiment: sobol
+
+N: 10000
+n_rep: 10
+seed: 42
+
+run: ${now:%Y-%m-%d}_${now:%H-%M-%S}

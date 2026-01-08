@@ -1,6 +1,6 @@
 import numpy as np
 import openturns as ot
-from .utils.utils import (
+from ..utils.utils import (
     compute_extend_PDFs,
     get_g_theta,
     get_beta_stars,
@@ -68,7 +68,7 @@ def learn_parameters(func, input_distr, N, **kwargs):
     return g_thetas, g_alpha_star, beta_stars
 
 
-def me_ISCV_1step(
+def closed_sobol_ISCV_ranks(
     func, input_distr, N, g_thetas, g_alpha_star, beta_stars, estimator="least_squares"
 ):
     X_final = g_alpha_star.getSample(N)
@@ -102,7 +102,7 @@ def me_ISCV_1step(
         return hat_I_final, betas
 
 
-def sobol_MEaISCV_ranks(func, weights, input_distr, N_max=10**4):
+def closed_sobol_MEaISCV_ranks(func, weights, input_distr, N_max=10**4):
     N1 = N_max // 2
     Nk = N1 // 5
 

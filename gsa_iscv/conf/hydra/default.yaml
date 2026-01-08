@@ -1,0 +1,12 @@
+defaults:
+  - override hydra_logging: colorlog
+  - override job_logging: colorlog
+run:
+  dir: ${paths.log_dir}/${run}
+sweep:
+  dir: ${paths.log_dir}/${run}
+  subdir: ${hydra.job.num}
+job:
+  chdir: True
+
+output_subdir: .hydra
