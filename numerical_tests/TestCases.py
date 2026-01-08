@@ -1,7 +1,6 @@
 import numpy as np
 import openturns as ot
 import openturns.experimental as otexp
-from SquareF import SquareF
 from test_cases import cantilever_beam, sobol_function
 from datetime import datetime
 
