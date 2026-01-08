@@ -68,7 +68,7 @@ def learn_parameters(func, input_distr, N, **kwargs):
     return g_thetas, g_alpha_star, beta_stars
 
 
-def sobol_ISCV_1step(
+def me_ISCV_1step(
     func, input_distr, N, g_thetas, g_alpha_star, beta_stars, estimator="least_squares"
 ):
     X_final = g_alpha_star.getSample(N)

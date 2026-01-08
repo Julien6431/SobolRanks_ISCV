@@ -1,18 +1,7 @@
-# -*- coding: utf-8 -*-
-"""
-Created on Fri Mar 18 09:52:00 2022
-
-@author: Julien Demange-Chryst
-"""
-
-# %% Modules
-
 import numpy as np
 import openturns as ot
 from utils.EMGM import EMGM
 from scipy.optimize import minimize, LinearConstraint, Bounds
-
-# %% Optimisation of alpha
 
 
 def get_alpha_star(alpha_0, Y, weights, f_X, h_X, g_curr_distr, beta):
@@ -75,9 +64,6 @@ def get_alpha_star(alpha_0, Y, weights, f_X, h_X, g_curr_distr, beta):
         constraints=eq_constraint,
     )
     return res.x
-
-
-# %% Main algorithm
 
 
 def multiple_expectations_iscv(
