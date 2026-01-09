@@ -1,155 +1,125 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 
-correspondance1 = {
-    "ref_values": {"label": "Valeur de Reference"},
-    "pick_freeze": {"label": "Pick-Freeze", "color": "#FFFF00", "position": 5},
-    "ranks": {"label": "Rangs", "color": "#00FF00", "position": 4},
-    "iscv_ranks": {"label": "Rangs IS-CV", "color": "#FF00FF", "position": 2},
+METHODS = {
+    "ref_values": {
+        "label": "Valeur de référence",
+        "color": "red",
+        "is_reference": True,
+    },
+    "iscv_ranks": {
+        "label": "Rangs IS-CV",
+        "color": "#FF00FF",
+    },
     "meaiscv_ranks": {
         "label": "Rangs MEaISCV",
         "color": "#FF00B3",
-        "position": 3,
+    },
+    "ranks": {
+        "label": "Rangs",
+        "color": "#00FF00",
+    },
+    "pick_freeze": {
+        "label": "Pick-Freeze",
+        "color": "#FFFF00",
     },
 }
 
-# correspondance2 = {
-#     "ref_values": {"label": "Valeur de référence"},
-#     "MC_ind": {"label": "multi-MC", "color": "#FFFF00", "position": 4},
-#     "MC_mixt": {"label": "multi-IS", "color": "#00FF00", "position": 3},
-#     "CV": {"label": "ME-aISCV", "color": "#FF00FF", "position": 2},
-# }
 
+def style_boxplot(bp, face_color, median_color="black"):
+    for box in bp["boxes"]:
+        box.set_facecolor(face_color)
 
-# correspondance3 = {
-#     "ref_values": {"label": "Reference value            "},
-#     "MC": {"label": "Monte-Carlo", "color": "#FFFF00", "position": 3},
-#     "CV": {"label": "ME-aISCV", "color": "#FF00FF", "position": 2},
-# }
-
-# correspondance4 = {
-#     "ref_values": {"label": "Reference value                "},
-#     "MC": {"label": "Monte-Carlo", "color": "#FFFF00", "position": 4},
-#     "CVSG": {"label": "ME-aISCV SG", "color": "#FF00FF", "position": 2},
-#     "CVGM": {"label": "ME-aISCV GM", "color": "#00FF00", "position": 3},
-# }
-
-
-def customize_boxplot(bp, face_color):
-    for patch in bp["boxes"]:
-        patch.set_facecolor(face_color)
     for whisker in bp["whiskers"]:
         whisker.set(color="#8B008B", linewidth=1.5)
+
     for cap in bp["caps"]:
         cap.set(color="#8B008B", linewidth=2)
+
     for median in bp["medians"]:
-        median.set(color="black", linewidth=3)
+        median.set(color=median_color, linewidth=3)
 
 
-def plot_boxplots(data, title=None):
-    """
+def plot_boxplots(
+    data,
+    methods=METHODS,
+    title=None,
+    figsize=(12, 12),
+    box_width=0.51,
+    legend_loc="upper left",
+):
+    methods = {k: v for k, v in methods.items() if k in data}
 
+    if len(methods) == 0:
+        raise ValueError("No data to plot")
 
-    Parameters
-    ----------
-    file : TYPE
-        DESCRIPTION.
-    title : TYPE
-        DESCRIPTION.
-    ylim : TYPE, optional
-        DESCRIPTION. The default is (0,1).
+    J = next(iter(data.values())).shape[0]
+    if "ref_values" in methods:
+        reference_key = next(
+            key for key, cfg in methods.items() if cfg.get("is_reference", False)
+        )
+        reference_values = data[reference_key]
 
-    Returns
-    -------
-    fig : TYPE
-        DESCRIPTION.
-    ax : TYPE
-        DESCRIPTION.
+    nb_methods = len(methods)
+    group_positions = np.arange(J) * (nb_methods + 1)
 
-    """
+    fig, ax = plt.subplots(figsize=figsize)
 
-    # data = np.load(file)
-    # data = dict(data)
+    # Labels S_i
+    xlabels = [f"$S_{{{i}}}$" for i in range(1, J + 1)]
 
-    nb_data = len(data)
+    legend_handles = []
+    legend_labels = []
 
-    reference_values = data["ref_values"]
-    J = len(reference_values)
+    for i, key in enumerate(methods):
+        cfg = methods[key]
+        if cfg.get("is_reference", False):
+            continue
+        values = data[key]
+        pos = box_width * (i + 1 + group_positions)
 
-    positions = np.array([(nb_data + 1) * i for i in range(J)])
+        bp = ax.boxplot(
+            values,
+            positions=pos,
+            widths=box_width,
+            patch_artist=True,
+            sym="k+",
+        )
 
-    fig, ax = plt.subplots(figsize=(12, 12))
-    # plt.rcParams["font.weight"] = "bold"
-    # plt.rcParams["axes.labelweight"] = "bold"
+        median_color = cfg["color"] if cfg.get("is_reference", False) else "black"
+        style_boxplot(bp, cfg["color"], median_color)
 
-    boxplots = np.zeros(nb_data, dtype=object)
-    max_char = max(
-        [len(correspondance1[dic]["label"]) for dic in list(correspondance1.keys())]
-    )
-    legends = np.zeros(nb_data, dtype="<U" + str(max_char))
+        legend_handles.append(bp["boxes"][0])
+        legend_labels.append(cfg["label"])
 
-    if J < 10:
-        labels = [f"$S_{i}$" for i in range(1, J + 1)]
-    elif J == 10:
-        labels = [f"$S_{i}$" for i in range(1, J)] + ["$S_{10}$"]
+    if "ref_values" in methods:
+        ref_cfg = methods[reference_key]
+        ref_x = box_width * (group_positions + 1)
 
-    bp_ref = ax.boxplot(
-        reference_values.reshape((1, -1)),
-        positions=0.51 * (1 + positions),
-        labels=labels,
-        patch_artist=True,
-    )
+        ax.hlines(
+            reference_values,
+            ref_x - box_width / 2,
+            ref_x + box_width / 2,
+            color=ref_cfg["color"],
+            linewidth=4,
+            label=ref_cfg["label"],
+        )
 
-    boxplots[0] = bp_ref["boxes"][0]
-    legends[0] = "Valeur de référence"
+        legend_handles.append(Line2D([0], [0], color=ref_cfg["color"], linewidth=4))
+        legend_labels.append(ref_cfg["label"])
 
-    customize_boxplot(bp_ref, "red")
-    for median in bp_ref["medians"]:
-        median.set(color="red", linewidth=3)
+    # Centrage des ticks
+    tick_positions = box_width * (group_positions + nb_methods / 2 + 0.5)
+    ax.set_xticks(tick_positions)
+    ax.set_xticklabels(xlabels)
 
-    for label, dat in data.items():
-        if label != "ref_values":
-            dic_currlabel = correspondance1[label]
-            bp = ax.boxplot(
-                dat,
-                sym="k+",
-                positions=0.51 * (dic_currlabel["position"] + positions),
-                patch_artist=True,
-            )
-            customize_boxplot(bp, dic_currlabel["color"])
+    ax.tick_params(axis="x", labelsize=30)
+    ax.tick_params(axis="y", labelsize=30)
 
-            boxplots[dic_currlabel["position"] - 1] = bp["boxes"][0]
-            legends[dic_currlabel["position"] - 1] = dic_currlabel["label"]
+    ax.legend(legend_handles, legend_labels, loc=legend_loc, fontsize=10)
 
-    ax.legend(list(boxplots), list(legends), loc="upper left", fontsize="20")
-
-    loc_xticks = [
-        0.51 + 0.51 * (nb_data // 2) + (nb_data + 1) * 0.51 * i for i in range(J)
-    ]
-
-    ax.set_xticks(loc_xticks)
-    ax.tick_params(axis="x", labelsize="30")
-    ax.tick_params(axis="y", labelsize="30")
+    if title:
+        ax.set_title(title, fontsize=28)
 
     return fig, ax
-
-
-# fig, ax = plot_boxplots(
-#     "numerical_tests/data/cantilever_beam.npz",
-#     "Boxplots Sobol indices Cantilever beam",
-#     nb_fig=1,
-# )
-# fig.savefig("Figures/Cantilever_beam_Sobol.pdf", bbox_inches="tight", dpi=700)
-
-# fig, ax = plot_boxplots(
-#     "numerical_tests/data/sobol_g.npz",
-#     "Boxplots Sobol indices Cantilever beam",
-#     nb_fig=1,
-# )
-# fig.savefig("Figures/sobol_g.pdf", bbox_inches="tight", dpi=700)
-
-# fig, ax = plot_boxplots(
-#     "numerical_tests/data/sobol_g.npz",
-#     "Boxplots Sobol indices",
-# )
-# fig.savefig("Figures/sobol_g.pdf", bbox_inches="tight", dpi=700)
