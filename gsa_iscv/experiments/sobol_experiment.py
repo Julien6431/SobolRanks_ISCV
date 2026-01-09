@@ -1,4 +1,3 @@
-from pathlib import Path
 from .base import BaseExperiment
 from ..methods import (
     SobolRanks,
@@ -25,18 +24,7 @@ SOBOL_ESTIMATORS = {
 
 class SobolExperiment(BaseExperiment):
     def __init__(self, estimators, N, n_rep, test_case, **kwargs):
-        # self.estimators = estimators
-        # self.N = N
-        # self.n_rep = n_rep
-        # self.test_case = test_case
-        # self.phi = self.test_case.get_phi()
-        # self.input_distr = self.test_case.get_input_distr()
-        # self.kwargs = kwargs
         super().__init__(estimators, N, n_rep, test_case, **kwargs)
-
-        # self.pred_dir = Path("predictions")
-        # self.pred_dir.mkdir(parents=True, exist_ok=True)
-
         file_name = f"{self.pred_dir}/ref_values.npy"
         np.save(file_name, self.test_case.get_Sobol_refValues())
 

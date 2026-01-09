@@ -1,7 +1,7 @@
 # Sobol Ranks ISCV
 Software and data related to the paper ....
 
-The proposed algorithms aim to estimate Sobol indices for variance-based global sensitivity analysis by combining the rank method with both importance sampling and control variates.
+The proposed algorithms aim to estimate variance-based global sensitivity indices by combining the rank method with both importance sampling and control variates.
 
 ## Getting started
 
