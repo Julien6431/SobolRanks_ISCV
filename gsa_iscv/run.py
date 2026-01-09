@@ -21,8 +21,7 @@ def get_method(cfg: DictConfig):
 @hydra.main(version_base=None, config_path="./conf", config_name="config")
 def main(cfg: DictConfig):
     method = get_method(cfg)
-    method.run_experiment()
-    method.save_fig()
+    method()
 
 
 if __name__ == "__main__":

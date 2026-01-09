@@ -25,6 +25,13 @@ class BaseExperiment:
 
         log.info("Experiment instanciated")
 
+    def __call__(self):
+        self.run_experiment()
+        self.save_fig()
+
+    def run_experiment(self):
+        raise NotImplementedError("run_experiment not implemented")
+
     def save_fig(self):
         self.fig_dir = Path("figures")
         self.fig_dir.mkdir(parents=True, exist_ok=True)
