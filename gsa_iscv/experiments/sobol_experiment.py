@@ -7,9 +7,11 @@ from ..methods import (
     SobolMEaISCVRanks,
 )
 import numpy as np
+import pandas as pd
 from tqdm import tqdm
 
 from ..utils_logger import get_pylogger
+
 
 log = get_pylogger(__name__)
 
@@ -27,8 +29,6 @@ class SobolExperiment(BaseExperiment):
         super().__init__(estimators, N, n_rep, test_case, **kwargs)
         file_name = f"{self.pred_dir}/ref_values.npy"
         np.save(file_name, self.test_case.get_Sobol_refValues())
-
-        log.info("Experiment instanciated")
 
     def run_experiment(self):
         for estimator in self.estimators:
@@ -48,3 +48,10 @@ class SobolExperiment(BaseExperiment):
             file_name = f"{self.pred_dir}/{estimator}.npy"
             np.save(file_name, data)
             log.info(f"Data saved to {file_name}.")
+            pd_data = pd.DataFrame(
+                data, columns=[f"S{i}" for i in range(1, self.test_case.dim + 1)]
+            )
+            summary = pd_data.describe()
+            pd_to_save = summary.loc[["mean", "std"]]
+            pd_to_save.to_csv(f"{self.metrics_dir}/{estimator}.csv")
+            log.info(f"\n{pd_to_save.to_markdown()}")

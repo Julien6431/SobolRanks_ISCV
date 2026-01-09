@@ -20,8 +20,8 @@ class BaseExperiment:
         self.pred_dir = Path("predictions")
         self.pred_dir.mkdir(parents=True, exist_ok=True)
 
-        # file_name = f"{self.pred_dir}/ref_values.npy"
-        # np.save(file_name, self.test_case.get_Sobol_refValues())
+        self.metrics_dir = Path("metrics")
+        self.metrics_dir.mkdir(parents=True, exist_ok=True)
 
         log.info("Experiment instanciated")
 
