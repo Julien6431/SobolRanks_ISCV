@@ -66,7 +66,6 @@ def plot_boxplots(
 
     fig, ax = plt.subplots(figsize=figsize)
 
-    # Labels S_i
     xlabels = [f"$S_{{{i}}}$" for i in range(1, J + 1)]
 
     legend_handles = []
@@ -109,7 +108,6 @@ def plot_boxplots(
         legend_handles.append(Line2D([0], [0], color=ref_cfg["color"], linewidth=4))
         legend_labels.append(ref_cfg["label"])
 
-    # Centrage des ticks
     tick_positions = box_width * (group_positions + nb_methods / 2 + 0.5)
     ax.set_xticks(tick_positions)
     ax.set_xticklabels(xlabels)
