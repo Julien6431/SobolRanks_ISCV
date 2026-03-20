@@ -5,7 +5,6 @@ import numpy as np
 from ..multiple_expectations_algorithms import (
     learn_parameters,
     closed_sobol_ISCV_ranks,
-    closed_sobol_MEaISCV_ranks,
 )
 
 
@@ -40,24 +39,24 @@ class SobolMEaISCV:
         pass
 
 
-class SobolMEaISCVRanks:
-    def __init__(self, phi, input_distr, N, **kwargs):
-        self.phi = phi
-        self.input_distr = input_distr
-        self.N = N
-        self.weights = kwargs.get("weights", np.ones(input_distr.getDimension() + 2))
-        self.expectations = self._build()
+# class SobolMEaISCVRanks:
+#     def __init__(self, phi, input_distr, N, **kwargs):
+#         self.phi = phi
+#         self.input_distr = input_distr
+#         self.N = N
+#         self.weights = kwargs.get("weights", np.ones(input_distr.getDimension() + 2))
+#         self.expectations = self._build()
 
-    def _build(self):
-        hat_I_MEaISCV = closed_sobol_MEaISCV_ranks(
-            self.phi, self.weights, self.input_distr, N_max=self.N
-        )
-        return hat_I_MEaISCV
+#     def _build(self):
+#         hat_I_MEaISCV = closed_sobol_MEaISCV_ranks(
+#             self.phi, self.weights, self.input_distr, N_max=self.N
+#         )
+#         return hat_I_MEaISCV
 
-    def get_indices(self):
-        esp_phi_MEaISCV = self.expectations[-2]
-        var_phi_MEaISCV = self.expectations[-1] - esp_phi_MEaISCV**2
-        return (self.expectations[:-2] - esp_phi_MEaISCV**2) / var_phi_MEaISCV
+#     def get_indices(self):
+#         esp_phi_MEaISCV = self.expectations[-2]
+#         var_phi_MEaISCV = self.expectations[-1] - esp_phi_MEaISCV**2
+#         return (self.expectations[:-2] - esp_phi_MEaISCV**2) / var_phi_MEaISCV
 
 
 class SobolISCVRanks:
