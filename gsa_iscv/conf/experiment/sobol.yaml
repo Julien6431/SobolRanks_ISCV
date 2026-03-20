@@ -3,7 +3,6 @@ estimators:
   - ranks
   - pick_freeze
   - iscv_ranks
-  - meaiscv_ranks
 N: ${N}
 n_rep: ${n_rep}
 test_case:

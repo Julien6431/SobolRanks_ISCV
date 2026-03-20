@@ -4,7 +4,7 @@ from ..methods import (
     SobolSaltelli,
     SobolISCVRanks,
     SobolMEaISCV,
-    SobolMEaISCVRanks,
+    # SobolMEaISCVRanks,
 )
 import numpy as np
 import pandas as pd
@@ -20,7 +20,7 @@ SOBOL_ESTIMATORS = {
     "pick_freeze": SobolSaltelli,
     "iscv_ranks": SobolISCVRanks,
     "meaiscv": SobolMEaISCV,
-    "meaiscv_ranks": SobolMEaISCVRanks,
+    # "meaiscv_ranks": SobolMEaISCVRanks,
 }
 
 

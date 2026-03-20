@@ -3,5 +3,11 @@ from .sobol_estimators import (
     SobolSaltelli,
     SobolMEaISCV,
     SobolISCVRanks,
-    SobolMEaISCVRanks,
 )
+
+__all__ = [
+    "SobolRanks",
+    "SobolSaltelli",
+    "SobolMEaISCV",
+    "SobolISCVRanks",
+]

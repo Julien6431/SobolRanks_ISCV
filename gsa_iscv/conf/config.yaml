@@ -1,4 +1,7 @@
+# @package _global_
+
 defaults:
+  - _self_
   - hydra: default
   - paths: default
   - experiment: sobol

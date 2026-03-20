@@ -96,16 +96,21 @@ def compute_weights(
 
 
 def get_alpha_star(
-    alpha_0, weights, W, Wc, g_thetas, sampl_distr, X, beta, indices=None
+    alpha_0, weights, input_distr, g_thetas, sampl_distr, X, Y, beta, indices=None
 ):
     Xnp = np.array(X)
     N, dim = Xnp.shape
 
     def is_weight_alpha_extend(alpha):
-        g_alpha_extend_np = np.zeros((N, dim + 2))
         g_alpha = ot.Mixture(g_thetas, alpha)
 
-        g_alpha_extend_np = compute_weights(Xnp, np.ones(N), sampl_distr, g_alpha)
+        YfX, hX = compute_weights(Xnp, Y, input_distr, g_alpha, contr_distrs=g_thetas)
+        W_gh = compute_weights(Xnp, np.ones(N), g_alpha, sampl_distr)
+
+        extend_YfX, extend_hX = get_extend(indices, YfX, hX)
+        extend_sampl_alpha = get_extend(indices, W_gh)
+
+        # extend_YfX, extend_hX = get_extend(indices, W, Wc)
 
         # g_alpha_X = np.array(g_alpha.computePDF(X)).flatten()
 
@@ -128,15 +133,15 @@ def get_alpha_star(
 
         # # mixture_alpha = np.sum(alpha*g_theta_extend,axis=1)
         # g_alpha_extend_np[g_alpha_extend_np == 0] = np.inf
-        return g_alpha_extend_np
+        return extend_YfX, extend_hX, extend_sampl_alpha
 
-    extend_YfX, extend_hX = get_extend(indices, W, Wc)
-
-    values = extend_YfX - beta * extend_hX
+    # extend_YfX, extend_hX = get_extend(indices, W, Wc)
 
     def f(alpha):
-        W_sampl = is_weight_alpha_extend(alpha)
-        extend_sampl_alpha = get_extend(indices, W_sampl)
+        # W_sampl = is_weight_alpha_extend(alpha)
+        # extend_sampl_alpha = get_extend(indices, W_sampl)
+        extend_YfX, extend_hX, extend_sampl_alpha = is_weight_alpha_extend(alpha)
+        values = extend_YfX - beta * extend_hX
         return np.sum(weights * np.mean(values**2 * extend_sampl_alpha, axis=0))
 
     constraint = np.ones(dim + 2)
@@ -176,6 +181,8 @@ def get_g_theta(X, W=None, indices=None, aux_distr="SG"):
             ot_sigma = ot.CovarianceMatrix(sigma_hat)
 
             curr_mixture.append(ot.Normal(ot_mu, ot_sigma))
+
+            print(mu_hat)
 
     elif aux_distr == "GM":
         pass

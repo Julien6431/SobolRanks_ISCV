@@ -8,7 +8,6 @@ from .utils import (
     get_extend,
 )
 from scipy.optimize import minimize
-from gsa_iscv.methods.sobol_estimators import SobolRanks
 
 
 def learn_parameters(func, input_distr, N, subsets="first_order", **kwargs):
@@ -32,6 +31,8 @@ def learn_parameters(func, input_distr, N, subsets="first_order", **kwargs):
     #     indices_i = indices[:, i]
     #     Yi = Ynp[indices_i]
     #     hat_I[i] = np.mean(Yi[:-1] * Yi[1:])
+    from gsa_iscv.methods import SobolRanks
+
     hat_I[:dim] = SobolRanks(X, Y).get_indices() * V_Y + m_Y**2
     hat_I[dim] = np.mean(Ynp)
     hat_I[dim + 1] = np.mean(Ynp**2)
@@ -40,16 +41,7 @@ def learn_parameters(func, input_distr, N, subsets="first_order", **kwargs):
     W[:, -1] = Ynp**2
 
     indices = get_indices(Xnp, subsets=subsets)
-
     g_thetas = get_g_theta(X, W=W, indices=indices)
-    W, Wc = compute_weights(
-        Xnp,
-        Ynp,
-        input_distr,
-        input_distr,
-        contr_distrs=g_thetas,
-        subsets=subsets,
-    )
 
     alphas = kwargs.get("alphas", None)
 
@@ -60,11 +52,11 @@ def learn_parameters(func, input_distr, N, subsets="first_order", **kwargs):
         alpha_star = get_alpha_star(
             alpha0,
             weights,
-            W,
-            Wc,
+            input_distr,
             g_thetas,
             input_distr,
-            X,
+            Xnp,
+            Ynp,
             hat_I,
             indices,
         )
