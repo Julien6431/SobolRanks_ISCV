@@ -1,6 +1,6 @@
 defaults:
-  - override hydra_logging: colorlog
-  - override job_logging: colorlog
+  - override hydra_logging: default
+  - override job_logging: default
 run:
   dir: ${paths.log_dir}/${run}
 sweep:
