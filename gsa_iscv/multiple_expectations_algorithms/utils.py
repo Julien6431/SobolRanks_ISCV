@@ -182,8 +182,6 @@ def get_g_theta(X, W=None, indices=None, aux_distr="SG"):
 
             curr_mixture.append(ot.Normal(ot_mu, ot_sigma))
 
-            print(mu_hat)
-
     elif aux_distr == "GM":
         pass
 
