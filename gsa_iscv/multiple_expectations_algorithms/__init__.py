@@ -1,1 +1,1 @@
-from .csobol_iscv_rank import learn_parameters, closed_sobol_ISCV_ranks
+from .csobol_iscv_rank import learn_parameters, closed_csobol_ISCV_ranks

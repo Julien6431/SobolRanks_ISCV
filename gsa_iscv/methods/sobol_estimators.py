@@ -4,7 +4,7 @@ import numpy as np
 
 from ..multiple_expectations_algorithms import (
     learn_parameters,
-    closed_sobol_ISCV_ranks,
+    closed_csobol_ISCV_ranks,
 )
 
 
@@ -71,7 +71,7 @@ class SobolISCVRanks:
         g_thetas, g_alpha_star, beta_stars = learn_parameters(
             self.phi, self.input_distr, self.N
         )
-        hat_I, _ = closed_sobol_ISCV_ranks(
+        hat_I, _ = closed_csobol_ISCV_ranks(
             self.phi,
             self.input_distr,
             self.N,

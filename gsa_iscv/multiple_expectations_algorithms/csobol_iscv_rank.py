@@ -39,11 +39,16 @@ def learn_parameters(func, input_distr, N, subsets="first_order", **kwargs):
     W = Ynp.reshape((-1, 1)) * np.ones((N, dim + 2))
     W[:, -1] = Ynp**2
 
-    indices = get_indices(Xnp, subsets="first_order")
+    indices = get_indices(Xnp, subsets=subsets)
 
     g_thetas = get_g_theta(X, W=W, indices=indices)
     W, Wc = compute_weights(
-        Xnp, Ynp, input_distr, input_distr, contr_distrs=g_thetas, subsets="first_order"
+        Xnp,
+        Ynp,
+        input_distr,
+        input_distr,
+        contr_distrs=g_thetas,
+        subsets=subsets,
     )
 
     alphas = kwargs.get("alphas", None)
@@ -71,7 +76,7 @@ def learn_parameters(func, input_distr, N, subsets="first_order", **kwargs):
     return g_thetas, g_alpha_star, hat_I
 
 
-def closed_sobol_ISCV_ranks(func, input_distr, N, g_thetas, g_alpha_star, beta_stars):
+def closed_csobol_ISCV_ranks(func, input_distr, N, g_thetas, g_alpha_star, beta_stars):
     X_final = g_alpha_star.getSample(N)
     X_final_np = np.array(X_final)
     Y_final = np.array(func(X_final)).flatten()
