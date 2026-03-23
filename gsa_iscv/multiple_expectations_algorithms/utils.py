@@ -110,36 +110,9 @@ def get_alpha_star(
         extend_YfX, extend_hX = get_extend(indices, YfX, hX)
         extend_sampl_alpha = get_extend(indices, W_gh)
 
-        # extend_YfX, extend_hX = get_extend(indices, W, Wc)
-
-        # g_alpha_X = np.array(g_alpha.computePDF(X)).flatten()
-
-        # for i in range(dim):
-        #     indices_i = indices[:, i, :]
-        #     # g_alpha_X = np.array(g_alpha.computePDF(X[indices[i]]))
-        #     g_alpha_Xi = np.array(
-        #         g_alpha.getMarginal(i).computePDF(X[:, i].reshape((-1, 1)))
-        #     ).flatten()
-
-        #     # g_alpha_extend_np[:,i] = g_alpha_X[:-1]*g_alpha_X[1:]/g_alpha_Xi[:-1]
-        #     g_alpha_extend_np[:, i] = (
-        #         g_alpha_X[indices_i[:, 0]]
-        #         * g_alpha_X[indices_i[:, 1]]
-        #         / g_alpha_Xi[:-1]
-        #     )
-
-        # g_alpha_extend_np[:, dim] = g_alpha_X[:-1]
-        # g_alpha_extend_np[:, dim + 1] = g_alpha_X[:-1]
-
-        # # mixture_alpha = np.sum(alpha*g_theta_extend,axis=1)
-        # g_alpha_extend_np[g_alpha_extend_np == 0] = np.inf
         return extend_YfX, extend_hX, extend_sampl_alpha
 
-    # extend_YfX, extend_hX = get_extend(indices, W, Wc)
-
     def f(alpha):
-        # W_sampl = is_weight_alpha_extend(alpha)
-        # extend_sampl_alpha = get_extend(indices, W_sampl)
         extend_YfX, extend_hX, extend_sampl_alpha = is_weight_alpha_extend(alpha)
         values = extend_YfX - beta * extend_hX
         return np.sum(weights * np.mean(values**2 * extend_sampl_alpha, axis=0))
