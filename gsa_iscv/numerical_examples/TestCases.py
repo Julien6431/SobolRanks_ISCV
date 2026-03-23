@@ -1,3 +1,4 @@
+from pathlib import Path
 import numpy as np
 import openturns as ot
 from .test_cases import cantilever_beam, sobol_function
@@ -34,7 +35,15 @@ class TestCase:
             self.input_distr = input_distr
 
         self.dim = input_distr.getDimension()
-        self.compute_reference_values(N=N_ref, method=method_sobol)
+
+        base = Path(__file__).resolve()
+        file_ref_values = Path(
+            f"{base.parent}/ref_values/{self.name}_sobol_{N_ref}.npy"
+        )
+        if file_ref_values.exists():
+            self.FirstOrderSobolIndices = np.load(file_ref_values)
+        else:
+            self.compute_reference_values(N=N_ref, method=method_sobol)
 
     def compute_reference_values(self, N, method, compute_exp=True):
         if method == "ranks":
