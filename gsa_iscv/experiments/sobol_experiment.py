@@ -54,4 +54,4 @@ class SobolExperiment(BaseExperiment):
             summary = pd_data.describe()
             pd_to_save = summary.loc[["mean", "std"]]
             pd_to_save.to_csv(f"{self.metrics_dir}/{estimator}.csv")
-            log.info(f"\n{pd_to_save.to_markdown()}")
+            log.info(f"Statistics on repetitions: \n{pd_to_save.to_markdown()}")
