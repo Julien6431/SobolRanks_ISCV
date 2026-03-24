@@ -2,6 +2,17 @@ import numpy as np
 import openturns as ot
 
 
+def gaussian_linear(dim=3):
+    def gl(x):
+        return [np.abs(np.sum(x))]
+
+    ot_sobol_g = ot.PythonFunction(dim, 1, gl)
+
+    input_distr = ot.ComposedDistribution(dim * [ot.Normal(0, 1)])
+
+    return ot_sobol_g, input_distr
+
+
 def cantilever_beam():
     dim = 6
 

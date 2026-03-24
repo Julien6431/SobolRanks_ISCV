@@ -68,8 +68,10 @@ class SobolISCVRanks:
         self.kwargs = kwargs
 
         if subsets == "first_order":
-            self.subsets = [i for i in range(self.dim)]
+            self.subsets_name = "first_order"
+            self.subsets = "first_order"
         elif subsets == "total_order":
+            self.subsets_name = "total_order"
             self.subsets = [[i] for i in range(self.dim)] + [
                 [x for x in range(self.dim) if x != i] for i in range(self.dim)
             ]
@@ -98,6 +100,15 @@ class SobolISCVRanks:
         return hat_I
 
     def get_indices(self):
-        esp_phi_MEaISCV = self.expectations[-2]
-        var_phi_MEaISCV = self.expectations[-1] - esp_phi_MEaISCV**2
-        return (self.expectations[:-2] - esp_phi_MEaISCV**2) / var_phi_MEaISCV
+        if self.subsets_name == "total_order":
+            esp_phi_MEaISCV = self.expectations[-2]
+            var_phi_MEaISCV = self.expectations[-1] - esp_phi_MEaISCV**2
+            sob_indices = (
+                self.expectations[:-2] - esp_phi_MEaISCV**2
+            ) / var_phi_MEaISCV
+            sob_indices[self.dim :] = 1 - sob_indices[self.dim :]
+            return sob_indices
+        else:
+            esp_phi_MEaISCV = self.expectations[-2]
+            var_phi_MEaISCV = self.expectations[-1] - esp_phi_MEaISCV**2
+            return (self.expectations[:-2] - esp_phi_MEaISCV**2) / var_phi_MEaISCV
