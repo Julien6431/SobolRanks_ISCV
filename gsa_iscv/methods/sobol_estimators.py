@@ -17,6 +17,9 @@ class SobolRanks:
     def get_indices(self):
         return np.array(self.mySobol.getFirstOrderIndices())
 
+    def get_otSobol(self):
+        return self.mySobol
+
 
 class SobolSaltelli:
     def __init__(self, phi, input_distr, N, **kwargs):
@@ -30,8 +33,19 @@ class SobolSaltelli:
         outputDesign = self.phi(inputDesign)
         return ot.SaltelliSensitivityAlgorithm(inputDesign, outputDesign, self.N)
 
-    def get_indices(self):
-        return np.array(self.mySobol.getFirstOrderIndices())
+    def get_indices(self, **kwargs):
+        type_indices = kwargs.get("indices", "first_order")
+        if type_indices == "first_order":
+            return np.array(self.mySobol.getFirstOrderIndices())
+        elif type_indices == "total_order":
+            return np.array(self.mySobol.getTotalOrderIndices())
+        elif type_indices == "first_total_order":
+            return np.array(self.mySobol.getFirstOrderIndices()), np.array(
+                self.mySobol.getTotalOrderIndices()
+            )
+
+    def get_otSobol(self):
+        return self.mySobol
 
 
 class SobolMEaISCV:
@@ -78,7 +92,7 @@ class SobolISCVRanks:
         elif isinstance(subsets, list):
             self.subsets = subsets
         else:
-            RuntimeError("fsdf")
+            RuntimeError("'subsets' must be a string or a list")
 
         self.expectations = self._build()
 
@@ -91,6 +105,7 @@ class SobolISCVRanks:
             marginal_esps,
             marginal_stds,
         ) = learn_parameters(self.phi, self.input_distr, self.N, self.subsets)
+
         hat_I, _ = closed_csobol_ISCV_ranks(
             self.phi,
             self.new_input_distr,
@@ -107,15 +122,11 @@ class SobolISCVRanks:
         return hat_I
 
     def get_indices(self):
+        esp_phi = self.expectations[-2]
+        var_phi = self.expectations[-1] - esp_phi**2
         if self.subsets_name == "total_order":
-            esp_phi_MEaISCV = self.expectations[-2]
-            var_phi_MEaISCV = self.expectations[-1] - esp_phi_MEaISCV**2
-            sob_indices = (
-                self.expectations[:-2] - esp_phi_MEaISCV**2
-            ) / var_phi_MEaISCV
+            sob_indices = (self.expectations[:-2] - esp_phi**2) / var_phi
             sob_indices[self.dim :] = 1 - sob_indices[self.dim :]
             return sob_indices
         else:
-            esp_phi_MEaISCV = self.expectations[-2]
-            var_phi_MEaISCV = self.expectations[-1] - esp_phi_MEaISCV**2
-            return (self.expectations[:-2] - esp_phi_MEaISCV**2) / var_phi_MEaISCV
+            return (self.expectations[:-2] - esp_phi**2) / var_phi
