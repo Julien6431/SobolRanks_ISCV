@@ -1,19 +1,24 @@
 import numpy as np
 import openturns as ot
 from scipy.optimize import Bounds, LinearConstraint, minimize
+from sklearn.neighbors import NearestNeighbors
 
 
 def get_indices(X, subsets="first_order"):
     N, dim = X.shape
-    if subsets == "first_order":
+    if subsets == "first_order":  # or set(subsets) == {i for i in range(dim)}:
         indices = np.zeros((N, dim, 2), dtype=int)
         sorted_indices = np.argsort(X, axis=0)
         for i in range(dim):
             indices[:, i, 0] = sorted_indices[:, i]
             indices[: N - 1, i, 1] = sorted_indices[:, i][1:]
             indices[N - 1, i, 1] = sorted_indices[:, i][0]
-    else:
-        pass
+    elif isinstance(subsets, list):
+        indices = np.zeros((N, len(subsets), 2), dtype=int)
+        for i, u in enumerate(subsets):
+            nbrs = NearestNeighbors(n_neighbors=2, algorithm="ball_tree").fit(X[:, u])
+            _, indices_u = nbrs.kneighbors(X[:, u])
+            indices[:, i, :] = indices_u
     return indices
 
 
@@ -96,16 +101,30 @@ def compute_weights(
 
 
 def get_alpha_star(
-    alpha_0, weights, input_distr, g_thetas, sampl_distr, X, Y, beta, indices=None
+    alpha_0,
+    weights,
+    input_distr,
+    g_thetas,
+    sampl_distr,
+    X,
+    Y,
+    beta,
+    indices,
+    subsets,
 ):
     Xnp = np.array(X)
-    N, dim = Xnp.shape
+    N, _ = Xnp.shape
+    nb_esp = len(g_thetas)
 
     def is_weight_alpha_extend(alpha):
         g_alpha = ot.Mixture(g_thetas, alpha)
 
-        YfX, hX = compute_weights(Xnp, Y, input_distr, g_alpha, contr_distrs=g_thetas)
-        W_gh = compute_weights(Xnp, np.ones(N), g_alpha, sampl_distr)
+        YfX, hX = compute_weights(
+            Xnp, Y, input_distr, g_alpha, contr_distrs=g_thetas, subsets=subsets
+        )
+        W_gh = compute_weights(Xnp, np.ones(N), g_alpha, sampl_distr, subsets=subsets)
+
+        print(W_gh.shape)
 
         extend_YfX, extend_hX = get_extend(indices, YfX, hX)
         extend_sampl_alpha = get_extend(indices, W_gh)
@@ -117,7 +136,7 @@ def get_alpha_star(
         values = extend_YfX - beta * extend_hX
         return np.sum(weights * np.mean(values**2 * extend_sampl_alpha, axis=0))
 
-    constraint = np.ones(dim + 2)
+    constraint = np.ones(nb_esp)
 
     bounds = Bounds(9 * 1e-12, 1)
     eq_constraint = LinearConstraint(constraint.T, 1, 1)
@@ -130,13 +149,17 @@ def get_alpha_star(
 
 def get_g_theta(X, W=None, indices=None, aux_distr="SG"):
     Xnp = np.array(X)
-    N_sample, dim = Xnp.shape
+    _, dim = Xnp.shape
+    if indices is None:
+        RuntimeError("Indices must be not None")
+    N, nb_sob, _ = indices.shape
+    nb_esp = nb_sob + 2
     if W is None:
-        W = np.ones((N_sample, dim + 2))
+        W = np.ones((N, nb_esp))
 
     curr_mixture = []
     if aux_distr == "SG":
-        for i in range(dim):
+        for i in range(nb_sob):
             indices_i = indices[:, i, :]
             Wi = W[:, i]
             Wi = Wi[indices_i[:, 0]] * Wi[indices_i[:, 1]]
@@ -158,8 +181,7 @@ def get_g_theta(X, W=None, indices=None, aux_distr="SG"):
     elif aux_distr == "GM":
         pass
 
-    # Add for the last two expectations
-    Wi = W[:, dim]
+    Wi = W[:, -2]
     mu_hat = np.mean(Wi.reshape((-1, 1)) * Xnp, axis=0) / np.mean(Wi)
 
     Xtmp = Xnp - mu_hat
@@ -172,7 +194,7 @@ def get_g_theta(X, W=None, indices=None, aux_distr="SG"):
 
     curr_mixture.append(ot.Normal(ot_mu, ot_sigma))
 
-    Wi = W[:, dim + 1]
+    Wi = W[:, -1]
     mu_hat = np.mean(Wi.reshape((-1, 1)) * Xnp, axis=0) / np.mean(Wi)
 
     Xtmp = Xnp - mu_hat
@@ -188,41 +210,41 @@ def get_g_theta(X, W=None, indices=None, aux_distr="SG"):
     return curr_mixture
 
 
-def get_beta_stars(f_extend, g_alpha_extend, g_theta_extend):
-    _, nb_esp = f_extend.shape
-    beta_stars = np.zeros(nb_esp)
-    dim = nb_esp - 2
+# def get_beta_stars(f_extend, g_alpha_extend, g_theta_extend):
+#     _, nb_esp = f_extend.shape
+#     beta_stars = np.zeros(nb_esp)
+#     dim = nb_esp - 2
 
-    for i in range(nb_esp - 2):
-        first_term_in_cov = f_extend[:, i] / g_alpha_extend[:, i]
-        second_term_in_cov = g_theta_extend[:, i] / g_alpha_extend[:, i]
+#     for i in range(nb_esp - 2):
+#         first_term_in_cov = f_extend[:, i] / g_alpha_extend[:, i]
+#         second_term_in_cov = g_theta_extend[:, i] / g_alpha_extend[:, i]
 
-        m1, m2 = np.mean(first_term_in_cov), np.mean(second_term_in_cov)
-        covariance_numerator = np.mean(first_term_in_cov * second_term_in_cov) - m1 * m2
+#         m1, m2 = np.mean(first_term_in_cov), np.mean(second_term_in_cov)
+#         covariance_numerator = np.mean(first_term_in_cov * second_term_in_cov) - m1 * m2
 
-        variance_denominator = np.var(second_term_in_cov, ddof=1)
+#         variance_denominator = np.var(second_term_in_cov, ddof=1)
 
-        beta_stars[i] = covariance_numerator / variance_denominator
+#         beta_stars[i] = covariance_numerator / variance_denominator
 
-    # Add for the last two expectations
-    first_term_in_cov = f_extend[:, dim] / g_alpha_extend[:, dim]
-    second_term_in_cov = g_theta_extend[:, dim] / g_alpha_extend[:, dim]
+#     # Add for the last two expectations
+#     first_term_in_cov = f_extend[:, dim] / g_alpha_extend[:, dim]
+#     second_term_in_cov = g_theta_extend[:, dim] / g_alpha_extend[:, dim]
 
-    m1, m2 = np.mean(first_term_in_cov), np.mean(second_term_in_cov)
-    covariance_numerator = np.mean(first_term_in_cov * second_term_in_cov) - m1 * m2
+#     m1, m2 = np.mean(first_term_in_cov), np.mean(second_term_in_cov)
+#     covariance_numerator = np.mean(first_term_in_cov * second_term_in_cov) - m1 * m2
 
-    variance_denominator = np.var(second_term_in_cov, ddof=1)
+#     variance_denominator = np.var(second_term_in_cov, ddof=1)
 
-    beta_stars[dim] = covariance_numerator / variance_denominator
+#     beta_stars[dim] = covariance_numerator / variance_denominator
 
-    first_term_in_cov = f_extend[:, dim + 1] / g_alpha_extend[:, dim + 1]
-    second_term_in_cov = g_theta_extend[:, dim + 1] / g_alpha_extend[:, dim + 1]
+#     first_term_in_cov = f_extend[:, dim + 1] / g_alpha_extend[:, dim + 1]
+#     second_term_in_cov = g_theta_extend[:, dim + 1] / g_alpha_extend[:, dim + 1]
 
-    m1, m2 = np.mean(first_term_in_cov), np.mean(second_term_in_cov)
-    covariance_numerator = np.mean(first_term_in_cov * second_term_in_cov) - m1 * m2
+#     m1, m2 = np.mean(first_term_in_cov), np.mean(second_term_in_cov)
+#     covariance_numerator = np.mean(first_term_in_cov * second_term_in_cov) - m1 * m2
 
-    variance_denominator = np.var(second_term_in_cov, ddof=1)
+#     variance_denominator = np.var(second_term_in_cov, ddof=1)
 
-    beta_stars[dim + 1] = covariance_numerator / variance_denominator
+#     beta_stars[dim + 1] = covariance_numerator / variance_denominator
 
-    return beta_stars
+#     return beta_stars

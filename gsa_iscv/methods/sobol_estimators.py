@@ -60,16 +60,29 @@ class SobolMEaISCV:
 
 
 class SobolISCVRanks:
-    def __init__(self, phi, input_distr, N, **kwargs):
+    def __init__(self, phi, input_distr, N, subsets="first_order", **kwargs):
         self.phi = phi
         self.input_distr = input_distr
+        self.dim = self.input_distr.getDimension()
         self.N = N
         self.kwargs = kwargs
+
+        if subsets == "first_order":
+            self.subsets = [i for i in range(self.dim)]
+        elif subsets == "total_order":
+            self.subsets = [[i] for i in range(self.dim)] + [
+                [x for x in range(self.dim) if x != i] for i in range(self.dim)
+            ]
+        elif isinstance(subsets, list):
+            self.subsets = subsets
+        else:
+            RuntimeError("fsdf")
+
         self.expectations = self._build()
 
     def _build(self):
         g_thetas, g_alpha_star, beta_stars = learn_parameters(
-            self.phi, self.input_distr, self.N
+            self.phi, self.input_distr, self.N, self.subsets
         )
         hat_I, _ = closed_csobol_ISCV_ranks(
             self.phi,
@@ -78,6 +91,7 @@ class SobolISCVRanks:
             g_thetas,
             g_alpha_star,
             beta_stars,
+            self.subsets,
             **self.kwargs,
         )
 
