@@ -19,17 +19,26 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
 
     if subsets == "first_order":
         nb_esp = dim + 2
+        Znp = Xnp
+        new_input_distr = input_distr
+        marginal_esps, marginal_stds = None, None
     elif isinstance(subsets, list):
         nb_esp = len(subsets) + 2
-        # marginal_esps = np.array(input_distr.getMean())
-        # marginal_vars = np.diag(np.array(input_distr.getCovariance()))
-        # marginal_stds = np.sqrt(marginal_vars)
-        # Xnp = (Xnp - marginal_esps) / marginal_stds
+        marginal_esps = np.array(input_distr.getMean())
+        marginal_vars = np.diag(np.array(input_distr.getCovariance()))
+        marginal_stds = np.sqrt(marginal_vars)
+        Znp = (Xnp - marginal_esps) / marginal_stds
 
-    indices = get_indices(Xnp, subsets=subsets)
+        new_margs = []
+        for i in range(input_distr.getDimension()):
+            marg_i = (input_distr.getMarginal(i) - marginal_esps[i]) / marginal_stds[i]
+            new_margs.append(marg_i)
+
+        new_input_distr = ot.ComposedDistribution(new_margs, input_distr.getCopula())
+
+    indices = get_indices(Znp, subsets=subsets)
 
     hat_I = np.zeros(nb_esp)
-    # indices = np.argsort(Xnp, axis=0)
     for i in range(nb_esp - 2):
         indices_i = indices[:, i]
         hat_I[i] = np.mean(Ynp[indices_i[:, 0]] * Ynp[indices_i[:, 1]])
@@ -39,7 +48,7 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
     W = Ynp.reshape((-1, 1)) * np.ones((N, nb_esp))
     W[:, -1] = Ynp**2
 
-    g_thetas = get_g_theta(X, W=W, indices=indices)
+    g_thetas = get_g_theta(Znp, W=W, indices=indices)
 
     alphas = kwargs.get("alphas", None)
 
@@ -50,10 +59,10 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
         alpha_star = get_alpha_star(
             alpha0,
             weights,
-            input_distr,
+            new_input_distr,
             g_thetas,
-            input_distr,
-            Xnp,
+            new_input_distr,
+            Znp,
             Ynp,
             hat_I,
             indices,
@@ -64,7 +73,7 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
 
     g_alpha_star = ot.Mixture(g_thetas, alpha_star)
 
-    return g_thetas, g_alpha_star, hat_I
+    return g_thetas, g_alpha_star, hat_I, new_input_distr, marginal_esps, marginal_stds
 
 
 def closed_csobol_ISCV_ranks(
@@ -75,11 +84,17 @@ def closed_csobol_ISCV_ranks(
     g_alpha_star,
     beta_stars,
     subsets,
+    marginal_esps=None,
+    marginal_stds=None,
     **kwargs,
 ):
     X_final = g_alpha_star.getSample(N)
     X_final_np = np.array(X_final)
-    Y_final = np.array(func(X_final)).flatten()
+    if marginal_esps is not None:
+        X_final_X = X_final * marginal_stds + marginal_esps
+        Y_final = np.array(func(X_final_X)).flatten()
+    else:
+        Y_final = np.array(func(X_final)).flatten()
 
     indices = get_indices(X_final_np, subsets=subsets)
 

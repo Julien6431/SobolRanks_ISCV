@@ -124,8 +124,6 @@ def get_alpha_star(
         )
         W_gh = compute_weights(Xnp, np.ones(N), g_alpha, sampl_distr, subsets=subsets)
 
-        print(W_gh.shape)
-
         extend_YfX, extend_hX = get_extend(indices, YfX, hX)
         extend_sampl_alpha = get_extend(indices, W_gh)
 
@@ -138,7 +136,7 @@ def get_alpha_star(
 
     constraint = np.ones(nb_esp)
 
-    bounds = Bounds(9 * 1e-12, 1)
+    bounds = Bounds(1e-6, 1)
     eq_constraint = LinearConstraint(constraint.T, 1, 1)
 
     res = minimize(

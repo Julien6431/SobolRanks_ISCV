@@ -83,17 +83,24 @@ class SobolISCVRanks:
         self.expectations = self._build()
 
     def _build(self):
-        g_thetas, g_alpha_star, beta_stars = learn_parameters(
-            self.phi, self.input_distr, self.N, self.subsets
-        )
+        (
+            g_thetas,
+            g_alpha_star,
+            beta_stars,
+            self.new_input_distr,
+            marginal_esps,
+            marginal_stds,
+        ) = learn_parameters(self.phi, self.input_distr, self.N, self.subsets)
         hat_I, _ = closed_csobol_ISCV_ranks(
             self.phi,
-            self.input_distr,
+            self.new_input_distr,
             self.N,
             g_thetas,
             g_alpha_star,
             beta_stars,
             self.subsets,
+            marginal_esps=marginal_esps,
+            marginal_stds=marginal_stds,
             **self.kwargs,
         )
 
