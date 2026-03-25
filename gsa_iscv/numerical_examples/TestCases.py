@@ -1,6 +1,7 @@
+from pathlib import Path
 import numpy as np
 import openturns as ot
-from .test_cases import cantilever_beam, sobol_function
+from .test_cases import cantilever_beam, sobol_function, gaussian_linear
 from datetime import datetime
 
 from ..methods import SobolRanks, SobolSaltelli
@@ -9,7 +10,7 @@ from ..methods import SobolRanks, SobolSaltelli
 class TestCase:
     def __init__(self, N_ref=10**6, method_sobol="PF", **kwargs):
         self.name = kwargs.get("name", "cantilever_beam")
-        if self.name not in ["cantilever_beam", "sobol_g"]:
+        if self.name not in ["cantilever_beam", "sobol_g", "gaussian_linear"]:
             phi = kwargs.get("phi")
             input_distr = kwargs.get("input_distr")
             self.name = str(datetime.now()).replace(" ", "_")
@@ -20,6 +21,9 @@ class TestCase:
         else:
             if self.name == "cantilever_beam":
                 phi, input_distr = cantilever_beam()
+
+            elif self.name == "gaussian_linear":
+                phi, input_distr = gaussian_linear()
 
             elif "sobol_g" in self.name:
                 if "dim" in kwargs.keys():
@@ -34,7 +38,15 @@ class TestCase:
             self.input_distr = input_distr
 
         self.dim = input_distr.getDimension()
-        self.compute_reference_values(N=N_ref, method=method_sobol)
+
+        base = Path(__file__).resolve()
+        file_ref_values = Path(
+            f"{base.parent}/ref_values/{self.name}_sobol_{N_ref}.npy"
+        )
+        if file_ref_values.exists():
+            self.FirstOrderSobolIndices = np.load(file_ref_values)
+        else:
+            self.compute_reference_values(N=N_ref, method=method_sobol)
 
     def compute_reference_values(self, N, method, compute_exp=True):
         if method == "ranks":

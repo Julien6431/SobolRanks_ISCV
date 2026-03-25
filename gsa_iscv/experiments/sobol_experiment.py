@@ -4,7 +4,7 @@ from ..methods import (
     SobolSaltelli,
     SobolISCVRanks,
     SobolMEaISCV,
-    SobolMEaISCVRanks,
+    # SobolMEaISCVRanks,
 )
 import numpy as np
 import pandas as pd
@@ -20,7 +20,7 @@ SOBOL_ESTIMATORS = {
     "pick_freeze": SobolSaltelli,
     "iscv_ranks": SobolISCVRanks,
     "meaiscv": SobolMEaISCV,
-    "meaiscv_ranks": SobolMEaISCVRanks,
+    # "meaiscv_ranks": SobolMEaISCVRanks,
 }
 
 
@@ -54,4 +54,4 @@ class SobolExperiment(BaseExperiment):
             summary = pd_data.describe()
             pd_to_save = summary.loc[["mean", "std"]]
             pd_to_save.to_csv(f"{self.metrics_dir}/{estimator}.csv")
-            log.info(f"\n{pd_to_save.to_markdown()}")
+            log.info(f"Statistics on repetitions: \n{pd_to_save.to_markdown()}")

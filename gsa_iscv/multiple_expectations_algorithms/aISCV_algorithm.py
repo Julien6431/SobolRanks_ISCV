@@ -1,3 +1,11 @@
+##############################################################################################
+# MEaISCV algorithm for estimating the first order Sobol indices                             #
+# Code from the paper "Efficient estimation ofmultiple expectations with the same sample     #
+# by adaptive importance sampling and control variates".                                     #
+# Link to the repository: https://github.com/Julien6431/Multiple_expectation_estimation.git. #
+##############################################################################################
+
+
 import numpy as np
 import openturns as ot
 from utils.EMGM import EMGM
@@ -71,7 +79,6 @@ def multiple_expectations_iscv(
 ):
     """
 
-
     Parameters
     ----------
     func : OPENTURNS FUNCTION
@@ -104,7 +111,7 @@ def multiple_expectations_iscv(
 
     # initialisation
     dim = func.getInputDimension()
-    if type(input_distr) == list:
+    if isinstance(input_distr, list):
         nb_esp = max(func.getOutputDimension(), len(input_distr))
         init_distr = ot.Mixture(input_distr)
 
@@ -216,7 +223,7 @@ def multiple_expectations_iscv(
         aux_distrs.append(g_alpha_star)
         Nks.append(Nk)
 
-        if type(input_distr) == list:
+        if isinstance(input_distr, list):
             h = ot.Mixture(aux_distrs, Nks)
             h_X = np.array(h.computePDF(X))
         else:
