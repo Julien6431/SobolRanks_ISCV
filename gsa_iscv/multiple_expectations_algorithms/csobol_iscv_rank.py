@@ -124,7 +124,7 @@ def closed_csobol_ISCV_ranks(
     )
     extend_YfX, extend_hX = get_extend(indices, W, Wc)
 
-    tol = kwargs.get("tol", 1e-8)
+    tol = kwargs.get("tol", 1e-15)
 
     _, nb_esp = extend_YfX.shape
     hat_I_final = np.zeros(nb_esp)
