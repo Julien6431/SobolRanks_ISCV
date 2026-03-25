@@ -41,7 +41,13 @@ class ShapleyISCVkNN:
             self.new_input_distr,
             marginal_esps,
             marginal_stds,
-        ) = learn_parameters(self.phi, self.input_distr, self.N, self.subsets)
+        ) = learn_parameters(
+            self.phi,
+            self.input_distr,
+            self.N,
+            self.subsets,
+            **self.kwargs,
+        )
 
         hat_I, _ = closed_csobol_ISCV_ranks(
             self.phi,

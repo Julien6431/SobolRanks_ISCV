@@ -111,13 +111,17 @@ def get_alpha_star(
     beta,
     indices,
     subsets,
+    g_mixture=None,
 ):
     Xnp = np.array(X)
     N, _ = Xnp.shape
-    nb_esp = len(g_thetas)
+
+    if g_mixture is None:
+        g_mixture = g_thetas
+    nb_mix = len(alpha_0)
 
     def is_weight_alpha_extend(alpha):
-        g_alpha = ot.Mixture(g_thetas, alpha)
+        g_alpha = ot.Mixture(g_mixture, alpha)
 
         YfX, hX = compute_weights(
             Xnp, Y, input_distr, g_alpha, contr_distrs=g_thetas, subsets=subsets
@@ -134,7 +138,7 @@ def get_alpha_star(
         values = extend_YfX - beta * extend_hX
         return np.sum(weights * np.mean(values**2 * extend_sampl_alpha, axis=0))
 
-    constraint = np.ones(nb_esp)
+    constraint = np.ones(nb_mix)
 
     bounds = Bounds(1e-6, 1)
     eq_constraint = LinearConstraint(constraint.T, 1, 1)

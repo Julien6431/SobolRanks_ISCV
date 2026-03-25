@@ -42,8 +42,8 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
     for i in range(nb_esp - 2):
         indices_i = indices[:, i]
         hat_I[i] = np.mean(Ynp[indices_i[:, 0]] * Ynp[indices_i[:, 1]])
-    hat_I[dim] = np.mean(Ynp)
-    hat_I[dim + 1] = np.mean(Ynp**2)
+    hat_I[-2] = np.mean(Ynp)
+    hat_I[-1] = np.mean(Ynp**2)
 
     W = Ynp.reshape((-1, 1)) * np.ones((N, nb_esp))
     W[:, -1] = Ynp**2
@@ -51,10 +51,28 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
     g_thetas = get_g_theta(Znp, W=W, indices=indices)
 
     alphas = kwargs.get("alphas", None)
+    weights = kwargs.get("weights", np.ones(nb_esp))
 
-    if alphas is None:
-        weights = kwargs.get("weights", np.ones(nb_esp))
-        alpha0 = np.sqrt(weights) * hat_I
+    if isinstance(alphas, np.ndarray):
+        alpha_star = alphas
+        g_alpha_star = ot.Mixture(g_thetas, alpha_star)
+
+    else:
+        if alphas is None:
+            g_mixture = g_thetas
+            alpha0 = np.sqrt(weights) * hat_I
+
+        elif alphas == "g_esp_var":
+            g_mixture = g_thetas[-2:]
+            alpha0 = (np.sqrt(weights) * hat_I)[-2:]
+
+        elif alphas == "random_submix":
+            # prob = (np.sqrt(weights) * hat_I)[:-2]
+            # prob = np.sum(prob)
+            rdn_ind = np.random.choice(range(nb_esp - 2), replace=False, size=10)
+            g_mixture = [g_thetas[i] for i in rdn_ind] + g_thetas[-2:]
+            alpha0 = (np.sqrt(weights) * hat_I)[np.append(rdn_ind, [-2, -1])]
+
         alpha0 = alpha0 / np.sum(alpha0)
         alpha_star = get_alpha_star(
             alpha0,
@@ -67,11 +85,9 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
             hat_I,
             indices,
             subsets,
+            g_mixture=g_mixture,
         )
-    else:
-        alpha_star = alphas
-
-    g_alpha_star = ot.Mixture(g_thetas, alpha_star)
+        g_alpha_star = ot.Mixture(g_mixture, alpha_star)
 
     return g_thetas, g_alpha_star, hat_I, new_input_distr, marginal_esps, marginal_stds
 
