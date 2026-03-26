@@ -23,26 +23,23 @@ class BaseShapleyEstimator:
         self.agg_proc = agg_proc
         self.kwargs = kwargs
 
-        if self.agg_proc == "subsets":
-            self.powerset = powerset(range(self.dim))
-            self.subsets = list(self.powerset)[1:-1]
-
-        elif self.agg_proc == "rand_perm":
-            self.m = self.kwargs.get("m", 10**3)
-
-    def _build(self):
-        pass
+    def _gen_perms(self):
+        self.m = self.kwargs.get("m", 10**3)
+        if isinstance(self.m, int):
+            self.perm = None
+        if isinstance(self.m, (list, np.ndarray)):
+            self.perm = self.m
 
     def get_indices(self):
         closed_Sobol = {}
         shapley = np.zeros(self.dim)
 
         if self.agg_proc == "subsets":
-            for u in self.powerset:
+            for u in powerset(range(self.dim)):
                 if len(u) == 0:
                     closed_Sobol[u] = 0
 
-                if len(u) == self.dim:
+                elif len(u) == self.dim:
                     closed_Sobol[u] = self.var
                     for i in range(len(u)):
                         shapley[u[i]] += (
@@ -51,8 +48,7 @@ class BaseShapleyEstimator:
                             * (closed_Sobol[u] - closed_Sobol[tuple(np.delete(u, i))])
                         )
                 else:
-                    u_arr = np.array(u)
-                    closed_Sobol[u] = self.get_closed_sobol(u_arr)
+                    closed_Sobol[u] = self.get_closed_sobol(u)
 
                     if len(u) == 1:
                         shapley[u[0]] += (
@@ -74,15 +70,19 @@ class BaseShapleyEstimator:
 
             return shapley / self.var / self.dim
 
+        elif self.agg_proc == "rand_perm":
+            pass
+
 
 class ShapleyMCkNN(BaseShapleyEstimator):
     def __init__(self, X, Y, standardisation=False, agg_proc="subsets", **kwargs):
+
         super().__init__(agg_proc, **kwargs)
 
-        N, self.sim = X.shape
-        Nu = kwargs.get("Nu", None)
-        if Nu is None:
-            Nu = N
+        N, self.dim = X.shape
+        self.Nu = kwargs.get("Nu", None)
+        if self.Nu is None:
+            self.Nu = N
 
         if standardisation:
             marginal_esps = np.mean(X, axis=0)
@@ -94,18 +94,22 @@ class ShapleyMCkNN(BaseShapleyEstimator):
         self.X = Z
         self.Y = Y
 
+        if self.agg_proc == "rand_perm":
+            self._gen_perms()
+
         self._build()
 
-        def _build(self):
-            self.esp = np.mean(Y)
-            self.var = np.var(Y, ddof=1)
-            self.get_closed_sobol = lambda u: (
-                csobol_PF_gd(u, self.X, self.Y, Nu) - self.esp**2
-            )
+    def _build(self):
+        self.esp = np.mean(self.Y)
+        self.var = np.var(self.Y, ddof=1)
+        self.get_closed_sobol = lambda u: (
+            csobol_PF_gd(u, self.X, self.Y, self.Nu) - self.esp**2
+        )
 
 
 class ShapleyMC(BaseShapleyEstimator):
     def __init__(self, phi, input_distr, Nv=10**4, Nu=1, agg_proc="subsets", **kwargs):
+
         super().__init__(agg_proc, **kwargs)
 
         self.phi = phi
@@ -114,7 +118,10 @@ class ShapleyMC(BaseShapleyEstimator):
         self.Nv = Nv
         self.Nu = Nu
 
-        self.expectations = self._build()
+        if self.agg_proc == "rand_perm":
+            self._gen_perms()
+
+        self._build()
 
     def _build(self):
         X = self.input_distr.getSample(self.Nv)
@@ -128,12 +135,20 @@ class ShapleyMC(BaseShapleyEstimator):
 
 class ShapleyISCVkNN(BaseShapleyEstimator):
     def __init__(self, phi, input_distr, N, agg_proc="subsets", **kwargs):
+
         super().__init__(agg_proc, **kwargs)
 
         self.phi = phi
         self.input_distr = input_distr
         self.dim = self.input_distr.getDimension()
         self.N = N
+
+        if self.agg_proc == "subsets":
+            self.powerset = powerset(range(self.dim))
+            self.subsets = list(self.powerset)[1:-1]
+        elif self.agg_proc == "rand_perm":
+            self._gen_perms()
+            self.subsets = None
 
         self._build()
 
