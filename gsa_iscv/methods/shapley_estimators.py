@@ -7,6 +7,7 @@ from ..multiple_expectations_algorithms import (
     learn_parameters,
     closed_csobol_ISCV_ranks,
 )
+from gsa_iscv.methods.shap_utils import csobol_PF_gd, csobol_PF
 
 
 def powerset(iterable):
@@ -18,39 +19,31 @@ def powerset(iterable):
 
 
 class BaseShapleyEstimator:
-    def __init__(self, phi, input_distr, N, agg_proc="subsets", **kwargs):
-        self.phi = phi
-        self.input_distr = input_distr
-        self.dim = self.input_distr.getDimension()
-        self.N = N
+    def __init__(self, agg_proc="subsets", **kwargs):
         self.agg_proc = agg_proc
-
-        if self.agg_proc == "subsets":
-            subsets = powerset(range(self.dim))
-            self.subsets = list(subsets)[1:-1]
-
-        elif self.agg_proc == "rand_perm":
-            pass
-
         self.kwargs = kwargs
 
-        self.expectations = self._build()
+        if self.agg_proc == "subsets":
+            self.powerset = powerset(range(self.dim))
+            self.subsets = list(self.powerset)[1:-1]
+
+        elif self.agg_proc == "rand_perm":
+            self.m = self.kwargs.get("m", 10**3)
 
     def _build(self):
         pass
 
     def get_indices(self):
-        esp_phi = self.expectations[-2]
-        var_phi = self.expectations[-1] - esp_phi**2
-        closed_Sobol = dict(zip(self.subsets, self.expectations[:-2] - esp_phi**2))
-        closed_Sobol[()] = 0
-        closed_Sobol[tuple(range(self.dim))] = var_phi
-
+        closed_Sobol = {}
         shapley = np.zeros(self.dim)
 
         if self.agg_proc == "subsets":
-            for u in closed_Sobol:
+            for u in self.powerset:
+                if len(u) == 0:
+                    closed_Sobol[u] = 0
+
                 if len(u) == self.dim:
+                    closed_Sobol[u] = self.var
                     for i in range(len(u)):
                         shapley[u[i]] += (
                             1
@@ -58,6 +51,9 @@ class BaseShapleyEstimator:
                             * (closed_Sobol[u] - closed_Sobol[tuple(np.delete(u, i))])
                         )
                 else:
+                    u_arr = np.array(u)
+                    closed_Sobol[u] = self.get_closed_sobol(u_arr)
+
                     if len(u) == 1:
                         shapley[u[0]] += (
                             1
@@ -76,21 +72,71 @@ class BaseShapleyEstimator:
                                 )
                             )
 
-            return shapley / var_phi / self.dim
+            return shapley / self.var / self.dim
 
 
-# class ShapleyMCkNN:
-#     def __init__(self, X, Y, standardisation=False):
-#         self.X = X
-#         self.Y = Y
+class ShapleyMCkNN(BaseShapleyEstimator):
+    def __init__(self, X, Y, standardisation=False, agg_proc="subsets", **kwargs):
+        super().__init__(agg_proc, **kwargs)
+
+        N, self.sim = X.shape
+        Nu = kwargs.get("Nu", None)
+        if Nu is None:
+            Nu = N
+
+        if standardisation:
+            marginal_esps = np.mean(X, axis=0)
+            marginal_stds = np.std(X, axis=0, ddof=1)
+            Z = (X - marginal_esps) / marginal_stds
+        else:
+            Z = X
+
+        self.X = Z
+        self.Y = Y
+
+        self._build()
+
+        def _build(self):
+            self.esp = np.mean(Y)
+            self.var = np.var(Y, ddof=1)
+            self.get_closed_sobol = lambda u: (
+                csobol_PF_gd(u, self.X, self.Y, Nu) - self.esp**2
+            )
 
 
-# class ShapleyMC(BaseShapleyEstimator):
-#     def _build(self):
-#         pass
+class ShapleyMC(BaseShapleyEstimator):
+    def __init__(self, phi, input_distr, Nv=10**4, Nu=1, agg_proc="subsets", **kwargs):
+        super().__init__(agg_proc, **kwargs)
+
+        self.phi = phi
+        self.input_distr = input_distr
+        self.dim = self.input_distr.getDimension()
+        self.Nv = Nv
+        self.Nu = Nu
+
+        self.expectations = self._build()
+
+    def _build(self):
+        X = self.input_distr.getSample(self.Nv)
+        Y = np.array(self.phi(X)).flatten()
+        self.esp = np.mean(Y)
+        self.var = np.var(Y, ddof=1)
+        self.get_closed_sobol = lambda u: (
+            csobol_PF(u, self.phi, self.input_distr, self.Nu) - self.esp**2
+        )
 
 
 class ShapleyISCVkNN(BaseShapleyEstimator):
+    def __init__(self, phi, input_distr, N, agg_proc="subsets", **kwargs):
+        super().__init__(agg_proc, **kwargs)
+
+        self.phi = phi
+        self.input_distr = input_distr
+        self.dim = self.input_distr.getDimension()
+        self.N = N
+
+        self._build()
+
     def _build(self):
 
         (
@@ -117,4 +163,8 @@ class ShapleyISCVkNN(BaseShapleyEstimator):
             **self.kwargs,
         )
 
-        return hat_I
+        self.esp = hat_I[-2]
+        self.esp2 = hat_I[-1]
+        self.var = self.esp2 - self.esp**2
+        expectations = dict(zip(self.subsets, hat_I[:-2] - self.esp**2))
+        self.get_closed_sobol = lambda u: expectations[u]
