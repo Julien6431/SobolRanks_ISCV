@@ -17,9 +17,6 @@ SHAPLEY_ESTIMATORS = {
 
 class ShapleyExperiment(BaseExperiment):
     def __init__(self, estimators, N, n_rep, test_case, method=None, **kwargs):
-        N_ref = kwargs.pop("N_ref_shapley", 100000)
-        Nu_ref = kwargs.pop("Nu_ref_shapley", 10000)
-
         super().__init__(estimators, N, n_rep, test_case, **kwargs)
 
         if method is None:
@@ -27,29 +24,26 @@ class ShapleyExperiment(BaseExperiment):
         else:
             self.method = method if isinstance(method, Method) else Method(**method)
 
-        X_ref = np.array(self.input_distr.getSample(N_ref))
-        Y_ref = np.array(self.phi(X_ref)).flatten()
-        ref_values = self._instantiate_estimator(
-            MCkNN, X=X_ref, Y=Y_ref, Nu=Nu_ref
-        ).get_indices()
-
-        file_name = f"{self.pred_dir}/ref_values.npy"
-        np.save(file_name, ref_values)
-        log.info(f"Reference values saved to {file_name}")
-
     def run_experiment(self):
         for estimator in self.estimators:
             data = np.zeros((self.n_rep, self.test_case.dim))
             if estimator not in SHAPLEY_ESTIMATORS:
                 raise ValueError(f"Unknown estimator: {estimator}")
 
+            self._current_estimator = estimator
             estimator_cls = SHAPLEY_ESTIMATORS[estimator]
             for n in tqdm(range(self.n_rep)):
                 if estimator == "mc_knn":
-                    X = np.array(self.input_distr.getSample(self.N))
-                    Y = np.array(self.phi(X)).flatten()
+                    X = np.array(self.input_distr.getSample(2 * self.N))
+                    Y = np.array(self._phi(X)).flatten()
                     data[n] = self._instantiate_estimator(
                         estimator_cls, X=X, Y=Y, **self.kwargs
+                    ).get_indices()
+                elif estimator == "mc":
+                    Nv = self.N // 2
+                    Nu_pf = int(Nv / (2**self.test_case.dim - 2) // 2)
+                    data[n] = self._instantiate_estimator(
+                        estimator_cls, N=Nv, Nu=Nu_pf, **self.kwargs
                     ).get_indices()
                 else:
                     data[n] = self._instantiate_estimator(

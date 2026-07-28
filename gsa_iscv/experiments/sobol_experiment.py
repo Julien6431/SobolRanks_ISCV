@@ -22,20 +22,19 @@ class SobolExperiment(BaseExperiment):
             self.method = Method(kind="sobol_first")
         else:
             self.method = method if isinstance(method, Method) else Method(**method)
-        file_name = f"{self.pred_dir}/ref_values.npy"
-        np.save(file_name, self.test_case.get_Sobol_refValues())
 
     def run_experiment(self):
         for estimator in self.estimators:
             if estimator not in SOBOL_ESTIMATORS:
                 raise ValueError(f"Unknown estimator: {estimator}")
 
+            self._current_estimator = estimator
             estimator_cls = SOBOL_ESTIMATORS[estimator]
             rows = []
             if estimator == "ranks":
                 for n in tqdm(range(self.n_rep)):
-                    X = self.input_distr.getSample(self.N)
-                    Y = self.phi(X)
+                    X = self.input_distr.getSample(2 * self.N)
+                    Y = self._phi(X)
                     rows.append(
                         self._instantiate_estimator(
                             estimator_cls, X=X, Y=Y, **self.kwargs

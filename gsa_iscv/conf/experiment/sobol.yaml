@@ -8,9 +8,7 @@ method:
 N: ${N}
 n_rep: ${n_rep}
 test_case:
-  _target_: gsa_iscv.numerical_examples.TestCases.TestCase
-  N_ref: 1000000
-  method_sobol: ranks
+  _target_: gsa_iscv.numerical_examples.test_case_module.TestCaseLoader
   name: cantilever_beam
 
 run: ${log_dir}/${test_case.name}_sobol

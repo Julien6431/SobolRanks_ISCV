@@ -5,7 +5,12 @@ import numpy as np
 
 from ..methods import Method, Saltelli, SobolRanks
 from .ot_helpers import make_ot_pf_functions
-from .test_cases_examples import cantilever_beam, gaussian_linear, sobol_function
+from .test_cases_examples import (
+    cantilever_beam,
+    fire_spread,
+    gaussian_linear,
+    sobol_function,
+)
 
 
 class TestCaseLoader:
@@ -14,15 +19,13 @@ class TestCaseLoader:
         name: str = "cantilever_beam",
         phi=None,
         input_distr=None,
-        N_ref=10**6,
-        method_sobol="PF",
         **kwargs,
     ):
-        self.default_ref_N = N_ref
-        self.default_ref_method = method_sobol
         self._reference_values = None
         self._reference_method = None
         self._reference_N = None
+        self._reference_metadata = {}
+        self._case_metadata = {}
 
         if phi is not None and input_distr is not None:
             self.phi = phi
@@ -37,11 +40,17 @@ class TestCaseLoader:
             elif "sobol_g" in self.name:
                 if "a" in kwargs:
                     a = kwargs.get("a")
+                    self._case_metadata["a"] = a
                 elif "dim" in kwargs:
                     a = np.ones(kwargs.get("dim"))
+                    self._case_metadata["dim"] = kwargs.get("dim")
                 else:
                     a = np.ones(3)
                 self.phi, self.input_distr = sobol_function(a)
+            elif self.name == "fire_spread":
+                rho = kwargs.get("rho", -0.8)
+                self._case_metadata["rho"] = rho
+                self.phi, self.input_distr = fire_spread(rho=rho)
             else:
                 raise ValueError(
                     f"Unknown test case name '{self.name}'. Provide phi and input_distr for a custom case."
@@ -50,30 +59,32 @@ class TestCaseLoader:
         self.dim = self.input_distr.getDimension()
 
     @classmethod
-    def cantilever_beam(cls, N_ref=10**6, method_sobol="PF"):
-        return cls(name="cantilever_beam", N_ref=N_ref, method_sobol=method_sobol)
+    def cantilever_beam(cls):
+        return cls(name="cantilever_beam")
 
     @classmethod
-    def gaussian_linear(cls, N_ref=10**6, method_sobol="PF"):
-        return cls(name="gaussian_linear", N_ref=N_ref, method_sobol=method_sobol)
+    def gaussian_linear(cls):
+        return cls(name="gaussian_linear")
 
     @classmethod
-    def sobol_g(cls, a=None, dim=None, N_ref=10**6, method_sobol="PF"):
-        return cls(name="sobol_g", a=a, dim=dim, N_ref=N_ref, method_sobol=method_sobol)
+    def sobol_g(cls, a=None, dim=None):
+        return cls(name="sobol_g", a=a, dim=dim)
 
     @classmethod
-    def custom(cls, phi, input_distr, name=None, N_ref=10**6, method_sobol="PF"):
+    def fire_spread(cls, rho=None):
+        return cls(name="fire_spread", rho=rho)
+
+    @classmethod
+    def custom(cls, phi, input_distr, name=None):
         return cls(
             name=name or str(datetime.now(UTC)).replace(" ", "_"),
             phi=phi,
             input_distr=input_distr,
-            N_ref=N_ref,
-            method_sobol=method_sobol,
         )
 
     def _ref_values_path(self, N):
         base = Path(__file__).resolve()
-        return base.parent / "ref_values" / f"{self.name}_sobol_{N}.npy"
+        return base.parent / "ref_values" / f"{self.name}_sobol_{N}.npz"
 
     def compute_reference_values(self, N, method, compute_exp=True, save=True):
         if method == "ranks":
@@ -103,19 +114,33 @@ class TestCaseLoader:
 
         self._reference_N = N
         self._reference_method = method
+        self._reference_metadata = self._case_metadata.copy()
         if save:
             path = self._ref_values_path(N)
             path.parent.mkdir(parents=True, exist_ok=True)
-            np.save(path, self._reference_values)
+            np.savez_compressed(
+                path,
+                values=self._reference_values,
+                N=N,
+                method=method,
+                test_case=self.name,
+                **self._case_metadata,
+            )
 
     def load_reference_values(self, N=None, method=None):
         N = N if N is not None else self.default_ref_N
         method = method if method is not None else self.default_ref_method
         path = self._ref_values_path(N)
         if path.exists():
-            self._reference_values = np.load(path)
-            self._reference_N = N
-            self._reference_method = method
+            data = np.load(path)
+            self._reference_values = data["values"]
+            self._reference_N = int(data["N"])
+            self._reference_method = str(data["method"])
+            self._reference_metadata = {
+                key: data[key].tolist() if hasattr(data[key], "tolist") else data[key]
+                for key in data.files
+                if key not in ("values", "N", "method", "test_case")
+            }
             return self._reference_values
         return None
 
@@ -133,6 +158,9 @@ class TestCaseLoader:
                     N=N, method=method, compute_exp=compute_exp
                 )
         return self._reference_values
+
+    def get_reference_metadata(self):
+        return self._reference_metadata.copy()
 
     def get_phi(self):
         return self.phi

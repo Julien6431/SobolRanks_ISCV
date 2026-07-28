@@ -1,4 +1,5 @@
 from pathlib import Path
+import csv
 
 import numpy as np
 
@@ -24,6 +25,9 @@ class BaseExperiment:
         self.metrics_dir = Path("metrics")
         self.metrics_dir.mkdir(parents=True, exist_ok=True)
 
+        self.phi_call_counts = {}
+        self._current_estimator = None
+
         log.info("Experiment instanciated")
 
     def __call__(self):
@@ -43,6 +47,13 @@ class BaseExperiment:
             self.phi, self.input_distr, N, method=self.method, **kwargs
         )
 
+    def _phi(self, X):
+        if self._current_estimator is not None:
+            self.phi_call_counts[self._current_estimator] = (
+                self.phi_call_counts.get(self._current_estimator, 0) + 1
+            )
+        return self.phi(X)
+
     def run_experiment(self):
         raise NotImplementedError("run_experiment not implemented")
 
@@ -50,10 +61,13 @@ class BaseExperiment:
         self.fig_dir = Path("figures")
         self.fig_dir.mkdir(parents=True, exist_ok=True)
 
-        ref_values = np.load(f"{self.pred_dir}/ref_values.npy")
-        dim = len(ref_values)
+        ref_file = self.pred_dir / "ref_values.npy"
+        ref_values = None
+        if ref_file.exists():
+            ref_values = np.load(ref_file)
 
-        first_order_data = {"ref_values": ref_values}
+        dim = self.test_case.dim
+        first_order_data = {}
         total_order_data = {}
 
         for estimator in self.estimators:
@@ -65,8 +79,13 @@ class BaseExperiment:
             elif n_cols == 2 * dim:
                 first_order_data[estimator] = data[:, :dim]
                 total_order_data[estimator] = data[:, dim:]
+            else:
+                first_order_data[estimator] = data
 
-        if len(first_order_data) > 1:
+        if ref_values is not None:
+            first_order_data["ref_values"] = ref_values
+
+        if len(first_order_data) > 0:
             fig, _ = plot_boxplots(first_order_data)
             fig.savefig(
                 f"{self.fig_dir}/{self.test_case.name}_first_order.pdf",
@@ -81,3 +100,10 @@ class BaseExperiment:
                 bbox_inches="tight",
                 dpi=700,
             )
+
+        phi_counts_path = self.metrics_dir / "phi_call_counts.csv"
+        with phi_counts_path.open("w", newline="", encoding="utf-8") as csvfile:
+            writer = csv.writer(csvfile)
+            writer.writerow(["estimator", "phi_call_count"])
+            for estimator, count in self.phi_call_counts.items():
+                writer.writerow([estimator, count])
