@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -11,7 +12,7 @@ class Method:
 
 class BaseEstimator:
     method: Method
-    phi: callable | None = None
+    phi: Callable | None = None
     input_distr: object | None = None
     N: int = 0
     dim: int = 0

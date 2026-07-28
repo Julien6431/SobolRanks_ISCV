@@ -40,7 +40,9 @@ def cantilever_beam():
     return ot_fleche, input_distr
 
 
-def sobol_function(a=np.ones(3)):
+def sobol_function(a=None):
+    if a is None:
+        a = np.ones(3)
     dim = len(a)
 
     def sobol_g(x):

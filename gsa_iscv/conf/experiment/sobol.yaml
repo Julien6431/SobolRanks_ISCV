@@ -12,3 +12,5 @@ test_case:
   N_ref: 1000000
   method_sobol: ranks
   name: cantilever_beam
+
+run: ${log_dir}/${test_case.name}_sobol

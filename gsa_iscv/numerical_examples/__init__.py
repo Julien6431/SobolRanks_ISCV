@@ -1,5 +1,5 @@
-from .TestCases import TestCase
+from .test_case_module import TestCaseLoader
 
 __all__ = [
-    "TestCase",
+    "TestCaseLoader",
 ]

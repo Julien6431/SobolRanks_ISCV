@@ -5,20 +5,21 @@ import warnings
 import numpy as np
 import openturns as ot
 import openturns.experimental as otexp
-from TestCases import TestCase
+
+from gsa_iscv.numerical_examples import TestCaseLoader
 
 warnings.filterwarnings("ignore", module="scipy")
 
-from gsa_iscv.Sobol_estimation_ranks import (
+from tqdm import tqdm
+
+from gsa_iscv.multiple_expectations_algorithms import (
     learn_parameters,
     sobol_ISCV_1step,
     sobol_MEaISCV_ranks,
 )
-from tqdm import tqdm
-
 from gsa_iscv.utils.plot_figures import plot_boxplots
 
-test_case = TestCase(name="cantilever_beam", method_sobol="ranks")
+test_case = TestCaseLoader(name="cantilever_beam", method_sobol="ranks")
 # test_case = TestCase(name="sobol_g", a=np.arange(1, 7), method_sobol="ranks")
 phi = test_case.get_phi()
 input_distr = test_case.get_input_distr()
