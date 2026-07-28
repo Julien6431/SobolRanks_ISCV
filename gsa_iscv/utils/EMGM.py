@@ -67,11 +67,9 @@ def EMGM(X, W, nGM, diag=False):
             converged = eps < tol * abs(llh[t])
 
     if converged:
-        a = 1
-        # print("Converged in", t, "steps.")
+        print("Converged in", t, "steps.")
     else:
-        a = 2
-        # print("Not converged in ", maxiter, " steps.")
+        print("Not converged in ", maxiter, " steps.")
 
     return mu, si, pi
 

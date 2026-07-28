@@ -198,8 +198,9 @@ def multiple_expectations_iscv(
                 curr_mixture.append(ot.Mixture(collDist, pi_hat))
 
         # optimisation in alpha
-        def curr_mixture_PDF(x):
-            return [d.computePDF(x) for d in curr_mixture]
+        # bind current curr_mixture into function default to avoid late binding of loop variable
+        def curr_mixture_PDF(x, _curr_mixture=curr_mixture):
+            return [d.computePDF(x) for d in _curr_mixture]
 
         ot_curr_mixture_PDF = ot.PythonFunction(dim, nb_esp, curr_mixture_PDF)
         g_curr_distr = np.array(ot_curr_mixture_PDF(X))
@@ -277,7 +278,6 @@ def multiple_expectations_iscv(
     g_curr_distr_final = np.array(ot_curr_mixture_PDF(X_final))
 
     W_final = f_X_final / g_X_final
-    W_final = W_final
 
     values_final = (
         f_X_final * Y_final - beta_star * g_curr_distr_final
