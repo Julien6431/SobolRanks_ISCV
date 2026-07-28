@@ -1,5 +1,5 @@
-import openturns as ot
 import numpy as np
+import openturns as ot
 
 
 class SquareF:

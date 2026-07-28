@@ -1,3 +1,3 @@
-from .csobol_iscv_rank import learn_parameters, closed_csobol_ISCV_ranks
+from .csobol_iscv_rank import closed_csobol_ISCV_ranks, learn_parameters
 
-__all__ = ["learn_parameters", "closed_csobol_ISCV_ranks"]
+__all__ = ["closed_csobol_ISCV_ranks", "learn_parameters"]

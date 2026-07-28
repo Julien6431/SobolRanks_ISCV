@@ -1,0 +1,56 @@
+{
+  // Python analysis / IntelliSense
+  // "python.analysis.extraPaths": [
+  //   "src"
+  // ],
+  "python.analysis.importFormat": "absolute",
+  "python.analysis.exclude": [
+    ".venv/**",
+    "data/**",
+    "docs/**",
+    "logs/**",
+    "**/node_modules/**",
+    "**/__pycache__/**",
+    "**/.*/**"
+  ],
+  "editor.rulers": [
+    100
+  ],
+  "python.analysis.indexing": true,
+  "python.analysis.diagnosticMode": "workspace",
+  "python.analysis.autoImportCompletions": true,
+  "python.analysis.typeCheckingMode": "off",
+  "python.languageServer": "Pylance",
+  // "python.defaultInterpreterPath": ".venv/bin/python",
+  // File associations (Hydra YAML)
+  "files.associations": {
+    "*.yaml": "yaml",
+    "*.yml": "yaml"
+  },
+  // Editor settings for Python
+  "[python]": {
+    "editor.formatOnSave": true,
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.codeActionsOnSave": {
+      "source.fixAll": "explicit",
+      "source.organizeImports": "explicit"
+    }
+  },
+  // Python tooling
+  "mypy-type-checker.importStrategy": "fromEnvironment",
+  "ruff.importStrategy": "fromEnvironment",
+  // Exclude clutter from Explorer
+  "files.exclude": {
+    "**/.git/": true,
+    "**/.ipynb_checkpoints/": true,
+    "**/.mypy_cache/": true,
+    "**/__pycache__/": true,
+    "**/.pytest_cache/": true,
+    "**/.ruff_cache/": true,
+    "build/": true,
+    "dist/": true,
+    "docs/_build": true,
+    "docs/node_modules": true
+  },
+  "editor.formatOnType": true
+}

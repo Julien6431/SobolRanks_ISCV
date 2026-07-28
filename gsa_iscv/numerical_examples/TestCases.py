@@ -1,10 +1,11 @@
+from datetime import datetime
 from pathlib import Path
+
 import numpy as np
 import openturns as ot
-from .test_cases import cantilever_beam, sobol_function, gaussian_linear
-from datetime import datetime
 
-from ..methods import SobolRanks, SobolSaltelli
+from ..methods import Method, Saltelli, SobolRanks
+from .test_cases import cantilever_beam, gaussian_linear, sobol_function
 
 
 class TestCase:
@@ -26,10 +27,10 @@ class TestCase:
                 phi, input_distr = gaussian_linear()
 
             elif "sobol_g" in self.name:
-                if "dim" in kwargs.keys():
+                if "dim" in kwargs:
                     dim = kwargs.get("dim")
                     a = np.ones(dim)
-                elif "a" in kwargs.keys():
+                elif "a" in kwargs:
                     a = kwargs.get("a")
                 else:
                     a = np.ones(3)
@@ -52,7 +53,10 @@ class TestCase:
         if method == "ranks":
             X = self.input_distr.getSample(N)
             Y = self.phi(X)
-            self.FirstOrderSobolIndices = SobolRanks(X, Y).get_indices()
+            method = Method(kind="sobol_first")
+            self.FirstOrderSobolIndices = SobolRanks.from_data(
+                method, X, Y
+            ).get_indices()
             if compute_exp:
                 self.expectations = []
                 Ynp = np.array(Y)
@@ -65,8 +69,9 @@ class TestCase:
                 self.expectations.append(np.mean(Ynp**2))
 
         elif method == "PF":
-            self.FirstOrderSobolIndices = SobolSaltelli(
-                self.phi, self.input_distr, N
+            method = Method(kind="sobol_first")
+            self.FirstOrderSobolIndices = Saltelli(
+                self.phi, self.input_distr, N, method=method
             ).get_indices()
 
     def get_Sobol_refValues(self):

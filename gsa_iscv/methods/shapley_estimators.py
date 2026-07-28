@@ -1,158 +1,150 @@
-from scipy.special import binom
-import numpy as np
 import itertools
 
+import numpy as np
+from scipy.special import binom
 
 from ..multiple_expectations_algorithms import (
-    learn_parameters,
     closed_csobol_ISCV_ranks,
+    learn_parameters,
 )
-from gsa_iscv.methods.shap_utils import csobol_PF_gd, csobol_PF
+from .base import BaseEstimator, Method
+from .shap_utils import csobol_PF, csobol_PF_gd
 
 
 def powerset(iterable):
-    "powerset([1,2,3]) --> () (1,) (2,) (3,) (1,2) (1,3) (2,3) (1,2,3)"
     s = list(iterable)
     return itertools.chain.from_iterable(
         itertools.combinations(s, r) for r in range(len(s) + 1)
     )
 
 
-class BaseShapleyEstimator:
-    def __init__(self, agg_proc="subsets", **kwargs):
-        self.agg_proc = agg_proc
-        self.kwargs = kwargs
+def _shapley_from_closed(dim, var, get_closed_sobol, agg_proc="subsets"):
+    closed_Sobol = {}
+    shapley = np.zeros(dim)
 
-    def _gen_perms(self):
-        self.m = self.kwargs.get("m", 10**3)
-        if isinstance(self.m, int):
-            self.perm = None
-        if isinstance(self.m, (list, np.ndarray)):
-            self.perm = self.m
-
-    def get_indices(self):
-        closed_Sobol = {}
-        shapley = np.zeros(self.dim)
-
-        if self.agg_proc == "subsets":
-            for u in powerset(range(self.dim)):
-                if len(u) == 0:
-                    closed_Sobol[u] = 0
-
-                elif len(u) == self.dim:
-                    closed_Sobol[u] = self.var
+    if agg_proc == "subsets":
+        for u in powerset(range(dim)):
+            if len(u) == 0:
+                closed_Sobol[u] = 0
+            elif len(u) == dim:
+                closed_Sobol[u] = var
+                for i in range(len(u)):
+                    shapley[u[i]] += (
+                        1
+                        / binom(dim - 1, len(u) - 1)
+                        * (closed_Sobol[u] - closed_Sobol[tuple(np.delete(u, i))])
+                    )
+            else:
+                closed_Sobol[u] = get_closed_sobol(u)
+                if len(u) == 1:
+                    shapley[u[0]] += (
+                        1
+                        / binom(dim - 1, len(u) - 1)
+                        * (closed_Sobol[u] - closed_Sobol[()])
+                    )
+                else:
                     for i in range(len(u)):
                         shapley[u[i]] += (
                             1
-                            / binom(self.dim - 1, len(u) - 1)
+                            / binom(dim - 1, len(u) - 1)
                             * (closed_Sobol[u] - closed_Sobol[tuple(np.delete(u, i))])
                         )
-                else:
-                    closed_Sobol[u] = self.get_closed_sobol(u)
+        return shapley / var / dim
 
-                    if len(u) == 1:
-                        shapley[u[0]] += (
-                            1
-                            / binom(self.dim - 1, len(u) - 1)
-                            * (closed_Sobol[u] - closed_Sobol[()])
-                        )
-
-                    else:
-                        for i in range(len(u)):
-                            shapley[u[i]] += (
-                                1
-                                / binom(self.dim - 1, len(u) - 1)
-                                * (
-                                    closed_Sobol[u]
-                                    - closed_Sobol[tuple(np.delete(u, i))]
-                                )
-                            )
-
-            return shapley / self.var / self.dim
-
-        elif self.agg_proc == "rand_perm":
-            pass
+    elif agg_proc == "rand_perm":
+        raise NotImplementedError("rand_perm aggregation not yet implemented")
 
 
-class ShapleyMCkNN(BaseShapleyEstimator):
-    def __init__(self, X, Y, standardisation=False, agg_proc="subsets", **kwargs):
+class MCkNN(BaseEstimator):
+    supports_from_data = True
 
-        super().__init__(agg_proc, **kwargs)
+    def __init__(self, phi, input_distr, N, method=None, **kwargs):
+        raise NotImplementedError(
+            "MCkNN is data-based. Use MCkNN.from_data(method, X, Y, Nu=...) instead."
+        )
 
-        N, self.dim = X.shape
-        self.Nu = kwargs.get("Nu", None)
-        if self.Nu is None:
-            self.Nu = N
+    @classmethod
+    def from_data(
+        cls, method, X, Y, Nu=None, standardisation=False, agg_proc="subsets", **kwargs
+    ):
+        est = cls.__new__(cls)
+        est.method = method if isinstance(method, Method) else Method(**(method or {}))
+        est.X = np.array(X)
+        est.Y = np.array(Y).flatten()
+        est.N = est.X.shape[0]
+        est.dim = est.X.shape[1]
+        est.kwargs = kwargs
+
+        if Nu is None:
+            Nu = est.N
 
         if standardisation:
-            marginal_esps = np.mean(X, axis=0)
-            marginal_stds = np.std(X, axis=0, ddof=1)
-            Z = (X - marginal_esps) / marginal_stds
+            marginal_esps = np.mean(est.X, axis=0)
+            marginal_stds = np.std(est.X, axis=0, ddof=1)
+            Z = (est.X - marginal_esps) / marginal_stds
         else:
-            Z = X
+            Z = est.X
 
-        self.X = Z
-        self.Y = Y
+        esp = np.mean(est.Y)
+        var = np.var(est.Y, ddof=1)
 
-        if self.agg_proc == "rand_perm":
-            self._gen_perms()
+        def get_closed_sobol(u):
+            return csobol_PF_gd(u, Z, est.Y, Nu) - esp**2
 
-        self._build()
+        est.esp = esp
+        est.var = var
+        est.get_closed_sobol = get_closed_sobol
+        est.agg_proc = agg_proc
+        est._fitted = True
+        return est
 
-    def _build(self):
-        self.esp = np.mean(self.Y)
-        self.var = np.var(self.Y, ddof=1)
-        self.get_closed_sobol = lambda u: (
-            csobol_PF_gd(u, self.X, self.Y, self.Nu) - self.esp**2
+    def get_indices(self):
+        return _shapley_from_closed(
+            self.dim, self.var, self.get_closed_sobol, self.agg_proc
         )
 
 
-class ShapleyMC(BaseShapleyEstimator):
-    def __init__(self, phi, input_distr, Nv=10**4, Nu=1, agg_proc="subsets", **kwargs):
-
-        super().__init__(agg_proc, **kwargs)
-
-        self.phi = phi
-        self.input_distr = input_distr
-        self.dim = self.input_distr.getDimension()
-        self.Nv = Nv
+class MC(BaseEstimator):
+    def __init__(
+        self, phi, input_distr, N, method=None, Nu=1, agg_proc="subsets", **kwargs
+    ):
+        if method is None:
+            method = Method(kind="shapley")
+        super().__init__(phi, input_distr, N, method=method, **kwargs)
         self.Nu = Nu
+        self.agg_proc = agg_proc
 
-        if self.agg_proc == "rand_perm":
-            self._gen_perms()
-
-        self._build()
-
-    def _build(self):
-        X = self.input_distr.getSample(self.Nv)
+        X = self.input_distr.getSample(self.N)
         Y = np.array(self.phi(X)).flatten()
         self.esp = np.mean(Y)
         self.var = np.var(Y, ddof=1)
-        self.get_closed_sobol = lambda u: (
-            csobol_PF(u, self.phi, self.input_distr, self.Nu) - self.esp**2
+
+        def get_closed_sobol(u):
+            return csobol_PF(u, self.phi, self.input_distr, self.Nu) - self.esp**2
+
+        self.get_closed_sobol = get_closed_sobol
+        self._fitted = True
+
+    def get_indices(self):
+        return _shapley_from_closed(
+            self.dim, self.var, self.get_closed_sobol, self.agg_proc
         )
 
 
-class ShapleyISCVkNN(BaseShapleyEstimator):
-    def __init__(self, phi, input_distr, N, agg_proc="subsets", **kwargs):
+class ShapleyISCV(BaseEstimator):
+    def __init__(self, phi, input_distr, N, method=None, agg_proc="subsets", **kwargs):
+        if method is None:
+            method = Method(kind="shapley")
+        super().__init__(phi, input_distr, N, method=method, **kwargs)
+        self.agg_proc = agg_proc
 
-        super().__init__(agg_proc, **kwargs)
-
-        self.phi = phi
-        self.input_distr = input_distr
-        self.dim = self.input_distr.getDimension()
-        self.N = N
-
-        if self.agg_proc == "subsets":
-            self.powerset = powerset(range(self.dim))
-            self.subsets = list(self.powerset)[1:-1]
-        elif self.agg_proc == "rand_perm":
-            self._gen_perms()
-            self.subsets = None
-
-        self._build()
-
-    def _build(self):
+        if agg_proc == "subsets":
+            ps = powerset(range(self.dim))
+            subsets = list(ps)[1:-1]
+        elif agg_proc == "rand_perm":
+            subsets = None
+        else:
+            raise ValueError(f"Unknown agg_proc: {agg_proc}")
 
         (
             g_thetas,
@@ -161,9 +153,7 @@ class ShapleyISCVkNN(BaseShapleyEstimator):
             self.new_input_distr,
             marginal_esps,
             marginal_stds,
-        ) = learn_parameters(
-            self.phi, self.input_distr, self.N, self.subsets, **self.kwargs
-        )
+        ) = learn_parameters(self.phi, self.input_distr, self.N, subsets, **self.kwargs)
 
         hat_I, _ = closed_csobol_ISCV_ranks(
             self.phi,
@@ -172,7 +162,7 @@ class ShapleyISCVkNN(BaseShapleyEstimator):
             g_thetas,
             g_alpha_star,
             beta_stars,
-            self.subsets,
+            subsets,
             marginal_esps=marginal_esps,
             marginal_stds=marginal_stds,
             **self.kwargs,
@@ -181,5 +171,11 @@ class ShapleyISCVkNN(BaseShapleyEstimator):
         self.esp = hat_I[-2]
         self.esp2 = hat_I[-1]
         self.var = self.esp2 - self.esp**2
-        expectations = dict(zip(self.subsets, hat_I[:-2] - self.esp**2))
+        expectations = dict(zip(subsets, hat_I[:-2] - self.esp**2))
         self.get_closed_sobol = lambda u: expectations[u]
+        self._fitted = True
+
+    def get_indices(self):
+        return _shapley_from_closed(
+            self.dim, self.var, self.get_closed_sobol, self.agg_proc
+        )

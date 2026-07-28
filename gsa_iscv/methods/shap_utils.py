@@ -24,12 +24,14 @@ def csobol_PF(u, phi, input_distr, Nu):
     mean_f = np.array(input_distr.getMean())
     cov_f = np.array(input_distr.getCovariance())
 
-    cov_matrix_P_pi_j = cov_f[u][:, u]
+    cov_matrix_P_pi_j = cov_f[np.ix_(u, u)]
     inv_cov_matrix_P_pi_j = np.linalg.inv(cov_matrix_P_pi_j)
-    cov_matrix_com_P_pi_j = cov_f[com_u][:, com_u]
-    cross_cov_matrix = cov_f[com_u][:, u]
+    cov_matrix_com_P_pi_j = cov_f[np.ix_(com_u, com_u)]
+    cross_cov_matrix = cov_f[np.ix_(com_u, u)]
 
-    sample_No = np.random.multivariate_normal(mean_f[u], cov_matrix_P_pi_j, size=Nu)
+    sample_No = np.random.multivariate_normal(
+        mean_f[list(u)], cov_matrix_P_pi_j, size=Nu
+    )
     cond_cov_matrix = (
         cov_matrix_com_P_pi_j
         - cross_cov_matrix @ inv_cov_matrix_P_pi_j @ cross_cov_matrix.T
@@ -39,16 +41,16 @@ def csobol_PF(u, phi, input_distr, Nu):
 
     for n in range(Nu):
         cond_mean = mean_f[com_u] + cross_cov_matrix @ inv_cov_matrix_P_pi_j @ (
-            sample_No[n] - mean_f[u]
+            sample_No[n] - mean_f[list(u)]
         )
         sample_Ni = np.random.multivariate_normal(cond_mean, cond_cov_matrix, size=2)
 
         for h in range(2):
             new_input = np.zeros(dim)
-            new_input[u] = sample_No[n]
-            new_input[com_u] = sample_Ni[h]
+            new_input[list(u)] = sample_No[n]
+            new_input[list(com_u)] = sample_Ni[h]
 
-            Y_lh[n, h] = phi(new_input)
+            Y_lh[n, h] = phi(new_input)[0]
 
     PF = np.prod(Y_lh, axis=1)
     return np.mean(PF)

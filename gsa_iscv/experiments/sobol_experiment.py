@@ -1,56 +1,80 @@
-from .base import BaseExperiment
-from ..methods import (
-    SobolRanks,
-    SobolSaltelli,
-    SobolISCVRanks,
-    SobolMEaISCV,
-    # SobolMEaISCVRanks,
-)
 import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
+from ..methods import Method, Saltelli, SobolISCV, SobolRanks
 from ..utils_logger import get_pylogger
-
+from .base import BaseExperiment
 
 log = get_pylogger(__name__)
 
 SOBOL_ESTIMATORS = {
     "ranks": SobolRanks,
-    "pick_freeze": SobolSaltelli,
-    "iscv_ranks": SobolISCVRanks,
-    "meaiscv": SobolMEaISCV,
-    # "meaiscv_ranks": SobolMEaISCVRanks,
+    "pick_freeze": Saltelli,
+    "iscv_ranks": SobolISCV,
 }
 
 
 class SobolExperiment(BaseExperiment):
-    def __init__(self, estimators, N, n_rep, test_case, **kwargs):
+    def __init__(self, estimators, N, n_rep, test_case, method=None, **kwargs):
         super().__init__(estimators, N, n_rep, test_case, **kwargs)
+        if method is None:
+            self.method = Method(kind="sobol_first")
+        else:
+            self.method = method if isinstance(method, Method) else Method(**method)
         file_name = f"{self.pred_dir}/ref_values.npy"
         np.save(file_name, self.test_case.get_Sobol_refValues())
 
     def run_experiment(self):
         for estimator in self.estimators:
-            data = np.zeros((self.n_rep, self.test_case.dim))
+            if estimator not in SOBOL_ESTIMATORS:
+                raise ValueError(f"Unknown estimator: {estimator}")
+
+            estimator_cls = SOBOL_ESTIMATORS[estimator]
+            rows = []
             if estimator == "ranks":
                 for n in tqdm(range(self.n_rep)):
                     X = self.input_distr.getSample(self.N)
                     Y = self.phi(X)
-                    data[n] = SobolRanks(X, Y).get_indices()
+                    rows.append(
+                        self._instantiate_estimator(
+                            estimator_cls, X=X, Y=Y, **self.kwargs
+                        ).get_indices()
+                    )
             else:
+                if estimator == "pick_freeze":
+                    if self.method.kind == "total_order":
+                        N = 2 * self.N // (self.test_case.dim + 2)
+                    else:
+                        N = 2 * self.N // (self.test_case.dim + 1)
+                else:
+                    N = self.N
                 for n in tqdm(range(self.n_rep)):
-                    data[n] = SOBOL_ESTIMATORS[estimator](
-                        self.phi, self.input_distr, self.N, **self.kwargs
-                    ).get_indices()
+                    rows.append(
+                        self._instantiate_estimator(
+                            estimator_cls, N=N, **self.kwargs
+                        ).get_indices()
+                    )
+
+            data = np.array(rows)
+            n_cols = data.shape[1]
 
             log.info(f"Estimator {estimator} successfully done!")
             file_name = f"{self.pred_dir}/{estimator}.npy"
             np.save(file_name, data)
             log.info(f"Data saved to {file_name}.")
-            pd_data = pd.DataFrame(
-                data, columns=[f"S{i}" for i in range(1, self.test_case.dim + 1)]
-            )
+
+            dim = self.test_case.dim
+            if n_cols == dim:
+                columns = [f"S{i}" for i in range(1, dim + 1)]
+            elif n_cols == 2 * dim:
+                columns = [f"S{i}" for i in range(1, dim + 1)] + [
+                    f"ST{i}" for i in range(1, dim + 1)
+                ]
+            else:
+                columns = [f"col{i}" for i in range(1, n_cols + 1)]
+
+            pd_data = pd.DataFrame(data, columns=columns)
             summary = pd_data.describe()
             pd_to_save = summary.loc[["mean", "std"]]
             pd_to_save.to_csv(f"{self.metrics_dir}/{estimator}.csv")

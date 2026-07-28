@@ -1,5 +1,5 @@
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 from matplotlib.lines import Line2D
 
 METHODS = {
@@ -54,7 +54,8 @@ def plot_boxplots(
     if len(methods) == 0:
         raise ValueError("No data to plot")
 
-    J = next(iter(data.values())).shape[0]
+    first_val = next(iter(data.values()))
+    J = first_val.shape[0] if first_val.ndim == 1 else first_val.shape[1]
     if "ref_values" in methods:
         reference_key = next(
             key for key, cfg in methods.items() if cfg.get("is_reference", False)

@@ -1,13 +1,14 @@
 import numpy as np
 import openturns as ot
-from .utils import (
-    get_g_theta,
-    get_alpha_star,
-    compute_weights,
-    get_indices,
-    get_extend,
-)
 from scipy.optimize import minimize
+
+from .utils import (
+    compute_weights,
+    get_alpha_star,
+    get_extend,
+    get_g_theta,
+    get_indices,
+)
 
 
 def learn_parameters(func, input_distr, N, subsets, **kwargs):

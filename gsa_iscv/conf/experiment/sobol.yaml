@@ -3,6 +3,8 @@ estimators:
   - ranks
   - pick_freeze
   - iscv_ranks
+method:
+  kind: sobol_first
 N: ${N}
 n_rep: ${n_rep}
 test_case:

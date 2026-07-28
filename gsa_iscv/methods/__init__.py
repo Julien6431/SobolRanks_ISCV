@@ -1,16 +1,23 @@
-from .sobol_estimators import (
-    SobolRanks,
-    SobolSaltelli,
-    SobolMEaISCV,
-    SobolISCVRanks,
-)
-
-from .shapley_estimators import ShapleyISCVkNN
+from .base import BaseEstimator, Method
+from .shapley_estimators import MC, MCkNN, ShapleyISCV
+from .sobol_estimators import Saltelli, SobolISCV, SobolRanks
 
 __all__ = [
+    "MC",
+    "BaseEstimator",
+    "MCkNN",
+    "Method",
+    "Saltelli",
+    "ShapleyISCV",
+    "SobolISCV",
     "SobolRanks",
-    "SobolSaltelli",
-    "SobolMEaISCV",
-    "SobolISCVRanks",
-    "ShapleyISCVkNN",
 ]
+
+ESTIMATOR_REGISTRY = {
+    "MC": MC,
+    "MCkNN": MCkNN,
+    "ShapleyISCV": ShapleyISCV,
+    "Saltelli": Saltelli,
+    "SobolISCV": SobolISCV,
+    "SobolRanks": SobolRanks,
+}

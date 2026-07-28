@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import numpy as np
 
 from ..utils.plot_figures import plot_boxplots
@@ -29,6 +30,19 @@ class BaseExperiment:
         self.run_experiment()
         self.save_fig()
 
+    def _instantiate_estimator(self, estimator_cls, N=None, X=None, Y=None, **kwargs):
+        if N is None:
+            N = self.N
+        if (
+            X is not None
+            and Y is not None
+            and getattr(estimator_cls, "supports_from_data", False)
+        ):
+            return estimator_cls.from_data(self.method, X, Y, **kwargs)
+        return estimator_cls(
+            self.phi, self.input_distr, N, method=self.method, **kwargs
+        )
+
     def run_experiment(self):
         raise NotImplementedError("run_experiment not implemented")
 
@@ -36,12 +50,34 @@ class BaseExperiment:
         self.fig_dir = Path("figures")
         self.fig_dir.mkdir(parents=True, exist_ok=True)
 
-        dict_data = {}
-        dict_data["ref_values"] = np.load(f"{self.pred_dir}/ref_values.npy")
+        ref_values = np.load(f"{self.pred_dir}/ref_values.npy")
+        dim = len(ref_values)
+
+        first_order_data = {"ref_values": ref_values}
+        total_order_data = {}
+
         for estimator in self.estimators:
-            file_name = f"{self.pred_dir}/{estimator}.npy"
-            dict_data[estimator] = np.load(file_name)
-        fig, _ = plot_boxplots(dict_data)
-        fig.savefig(
-            f"{self.fig_dir}/{self.test_case.name}.pdf", bbox_inches="tight", dpi=700
-        )
+            data = np.load(f"{self.pred_dir}/{estimator}.npy")
+            n_cols = data.shape[1]
+
+            if n_cols == dim:
+                first_order_data[estimator] = data
+            elif n_cols == 2 * dim:
+                first_order_data[estimator] = data[:, :dim]
+                total_order_data[estimator] = data[:, dim:]
+
+        if len(first_order_data) > 1:
+            fig, _ = plot_boxplots(first_order_data)
+            fig.savefig(
+                f"{self.fig_dir}/{self.test_case.name}_first_order.pdf",
+                bbox_inches="tight",
+                dpi=700,
+            )
+
+        if len(total_order_data) > 0:
+            fig, _ = plot_boxplots(total_order_data)
+            fig.savefig(
+                f"{self.fig_dir}/{self.test_case.name}_total_order.pdf",
+                bbox_inches="tight",
+                dpi=700,
+            )

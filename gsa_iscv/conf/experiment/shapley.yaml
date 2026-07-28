@@ -1,0 +1,17 @@
+_target_: gsa_iscv.experiments.shapley_experiment.ShapleyExperiment
+estimators:
+  - mc_knn
+  - mc
+  - iscv_knn
+method:
+  kind: shapley
+  agg_proc: subsets
+N: ${N}
+n_rep: ${n_rep}
+N_ref_shapley: 100000
+Nu_ref_shapley: 10000
+test_case:
+  _target_: gsa_iscv.numerical_examples.TestCases.TestCase
+  N_ref: 1000000
+  method_sobol: ranks
+  name: cantilever_beam

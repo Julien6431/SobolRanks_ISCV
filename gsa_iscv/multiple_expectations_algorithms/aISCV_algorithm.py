@@ -8,8 +8,8 @@
 
 import numpy as np
 import openturns as ot
+from scipy.optimize import Bounds, LinearConstraint, minimize
 from utils.EMGM import EMGM
-from scipy.optimize import minimize, LinearConstraint, Bounds
 
 
 def get_alpha_star(alpha_0, Y, weights, f_X, h_X, g_curr_distr, beta):

@@ -97,13 +97,6 @@ No dedicated tests are included in the repo currently. Use manual run scripts fr
 - Implementation is adapted to the paper style; all estimators return indices (`get_indices()`) and optionally ranks.
 - Results saving is under `/logs/...` (figures, metrics, predictions)
 
-## 🙌 Contribution
-
-1. Fork repo
-2. Branch from `main`
-3. Add feature / fix
-4. Submit PR with description and results
-
 ## 📜 License
 
 Please refer to the original repo license (not provided in this state). Add `LICENSE` for open-source reuse.
