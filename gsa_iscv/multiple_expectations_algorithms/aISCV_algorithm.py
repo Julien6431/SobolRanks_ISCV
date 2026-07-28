@@ -198,7 +198,6 @@ def multiple_expectations_iscv(
                 curr_mixture.append(ot.Mixture(collDist, pi_hat))
 
         # optimisation in alpha
-        # bind current curr_mixture into function default to avoid late binding of loop variable
         def curr_mixture_PDF(x, _curr_mixture=curr_mixture):
             return [d.computePDF(x) for d in _curr_mixture]
 

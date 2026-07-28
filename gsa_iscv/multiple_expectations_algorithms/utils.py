@@ -56,7 +56,7 @@ def compute_weights(
     elif isinstance(subsets, list):
         pass
     else:
-        RuntimeWarning("subsets must be ...")
+        raise RuntimeWarning("subsets must be ...")
 
     weights = []
     weight_contr = []
@@ -153,7 +153,7 @@ def get_g_theta(X, W=None, indices=None, aux_distr="SG"):
     Xnp = np.array(X)
     _, dim = Xnp.shape
     if indices is None:
-        RuntimeError("Indices must be not None")
+        raise RuntimeError("Indices must be not None")
     N, nb_sob, _ = indices.shape
     nb_esp = nb_sob + 2
     if W is None:

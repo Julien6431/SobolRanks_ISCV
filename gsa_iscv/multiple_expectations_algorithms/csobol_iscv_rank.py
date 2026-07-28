@@ -132,7 +132,7 @@ def closed_csobol_ISCV_ranks(
     betas = np.zeros(nb_esp)
     for j in range(nb_esp):
 
-        def obj_function_j(x):
+        def obj_function_j(x, j=j):
             a, b = x
             values_final = extend_YfX - b * extend_hX
             vector = values_final[:, j] + b - a

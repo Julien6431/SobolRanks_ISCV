@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +14,7 @@ class TestCase:
         if self.name not in ["cantilever_beam", "sobol_g", "gaussian_linear"]:
             phi = kwargs.get("phi")
             input_distr = kwargs.get("input_distr")
-            self.name = str(datetime.now()).replace(" ", "_")
+            self.name = str(datetime.now(UTC)).replace(" ", "_")
 
             self.phi = phi
             self.input_distr = input_distr
