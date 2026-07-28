@@ -1,0 +1,9 @@
+# @package _global_
+
+defaults:
+  - /pipeline: sobol
+  - /test_case: fire_spread
+
+run: ${test_case.name}_sobol
+N: 20000
+n_rep: 100

@@ -8,9 +8,4 @@ method:
   agg_proc: subsets
 N: ${N}
 n_rep: ${n_rep}
-test_case:
-  _target_: gsa_iscv.numerical_examples.test_case_module.TestCaseLoader
-  name: cantilever_beam
-  alphas: g_esp_var
-
-run: ${log_dir}/${test_case.name}_shapley
+test_case: ${test_case}

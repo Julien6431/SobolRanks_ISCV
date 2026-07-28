@@ -30,12 +30,11 @@ class ShapleyExperiment(BaseExperiment):
             if estimator not in SHAPLEY_ESTIMATORS:
                 raise ValueError(f"Unknown estimator: {estimator}")
 
-            self._current_estimator = estimator
             estimator_cls = SHAPLEY_ESTIMATORS[estimator]
             for n in tqdm(range(self.n_rep)):
                 if estimator == "mc_knn":
                     X = np.array(self.input_distr.getSample(2 * self.N))
-                    Y = np.array(self._phi(X)).flatten()
+                    Y = np.array(self.phi(X)).flatten()
                     data[n] = self._instantiate_estimator(
                         estimator_cls, X=X, Y=Y, **self.kwargs
                     ).get_indices()

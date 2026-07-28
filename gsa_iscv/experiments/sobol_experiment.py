@@ -28,13 +28,12 @@ class SobolExperiment(BaseExperiment):
             if estimator not in SOBOL_ESTIMATORS:
                 raise ValueError(f"Unknown estimator: {estimator}")
 
-            self._current_estimator = estimator
             estimator_cls = SOBOL_ESTIMATORS[estimator]
             rows = []
             if estimator == "ranks":
                 for n in tqdm(range(self.n_rep)):
                     X = self.input_distr.getSample(2 * self.N)
-                    Y = self._phi(X)
+                    Y = self.phi(X)
                     rows.append(
                         self._instantiate_estimator(
                             estimator_cls, X=X, Y=Y, **self.kwargs
