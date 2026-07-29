@@ -1,7 +1,7 @@
 # @package _global_
 
 defaults:
-  - /pipeline: sobol
+  - /setup: sobol
   - /test_case: fire_spread
 
 run: ${test_case.name}_sobol

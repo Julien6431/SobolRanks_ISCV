@@ -1,0 +1,4 @@
+_target_: gsa_iscv.numerical_examples.test_case_module.TestCaseLoader
+name: sobol_g
+a: null
+dim: 3

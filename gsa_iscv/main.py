@@ -12,9 +12,9 @@ warnings.filterwarnings("ignore", category=UserWarning)
 
 
 def get_method(cfg: DictConfig):
-    if cfg.get("pipeline"):
-        log.info(f"Instantiating experiment <{cfg.pipeline._target_}>")
-        method = hydra.utils.instantiate(cfg.pipeline)
+    if cfg.get("setup"):
+        log.info(f"Instantiating experiment <{cfg.setup._target_}>")
+        method = hydra.utils.instantiate(cfg.setup)
     return method
 
 

@@ -4,7 +4,7 @@ defaults:
   - _self_
   - hydra: default
   - paths: default
-  - experiment: sobol
+  - experiment: sobol/cantilever_beam
 
 N: 10000
 n_rep: 10
