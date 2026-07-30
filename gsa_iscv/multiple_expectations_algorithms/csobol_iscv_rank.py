@@ -17,7 +17,6 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
     Y = func(X)
     Xnp = np.array(X)
     Ynp = np.array(Y).flatten()
-
     if subsets == "first_order":
         nb_esp = dim + 2
         Znp = Xnp

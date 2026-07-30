@@ -1,0 +1,8 @@
+# @package _global_
+
+defaults:
+  - /setup: sobol
+
+run: ${test_case.name}_sobol
+N: 10000
+n_rep: 100

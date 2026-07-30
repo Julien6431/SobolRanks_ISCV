@@ -7,6 +7,7 @@ from ..methods import Method, Saltelli, SobolRanks
 from .ot_helpers import make_ot_pf_functions
 from .test_cases_examples import (
     cantilever_beam,
+    exp_function,
     fire_spread,
     gaussian_linear,
     sobol_function,
@@ -51,6 +52,10 @@ class TestCaseLoader:
                 rho = kwargs.get("rho", -0.8)
                 self._case_metadata["rho"] = rho
                 self.phi, self.input_distr = fire_spread(rho=rho)
+            elif self.name == "exp_function":
+                dim = kwargs.get("dim", 10)
+                self._case_metadata["dim"] = dim
+                self.phi, self.input_distr = exp_function(dim)
             else:
                 raise ValueError(
                     f"Unknown test case name '{self.name}'. Provide phi and input_distr for a custom case."

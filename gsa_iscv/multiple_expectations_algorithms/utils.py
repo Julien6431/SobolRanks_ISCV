@@ -45,11 +45,24 @@ def get_extend(indices, Y_fX, hX=None):
 
 
 def compute_weights(
-    X, Y, input_distr, sampl_distr, contr_distrs=None, subsets="first_order"
+    X,
+    Y,
+    input_distr,
+    sampl_distr,
+    contr_distrs=None,
+    subsets="first_order",
+    fX=None,
+    fXu=None,
+    gX=None,
+    gXu=None,
+    hX_cache=None,
+    hXu_cache=None,
 ):
     _, dim = X.shape
-    fX = np.array(input_distr.computePDF(X)).flatten()
-    gX = np.array(sampl_distr.computePDF(X)).flatten()
+    if fX is None:
+        fX = np.array(input_distr.computePDF(X)).flatten()
+    if gX is None:
+        gX = np.array(sampl_distr.computePDF(X)).flatten()
 
     if subsets == "first_order":
         subsets = [i for i in range(dim)]
@@ -58,41 +71,80 @@ def compute_weights(
     else:
         raise RuntimeWarning("subsets must be ...")
 
+    if fXu is None:
+        fXu = []
+        gXu = []
+        for u in subsets:
+            if isinstance(u, int) or len(u) == 1:
+                fXu_u = np.array(
+                    input_distr.getMarginal(u).computePDF(X[:, u].reshape((-1, 1)))
+                ).flatten()
+                gXu_u = np.array(
+                    sampl_distr.getMarginal(u).computePDF(X[:, u].reshape((-1, 1)))
+                ).flatten()
+            else:
+                fXu_u = np.array(
+                    input_distr.getMarginal(u).computePDF(X[:, u])
+                ).flatten()
+                gXu_u = np.array(
+                    sampl_distr.getMarginal(u).computePDF(X[:, u])
+                ).flatten()
+            fXu.append(fXu_u)
+            gXu.append(gXu_u)
+    elif gXu is None:
+        gXu = []
+        for u in subsets:
+            if isinstance(u, int) or len(u) == 1:
+                gXu_u = np.array(
+                    sampl_distr.getMarginal(u).computePDF(X[:, u].reshape((-1, 1)))
+                ).flatten()
+            else:
+                gXu_u = np.array(
+                    sampl_distr.getMarginal(u).computePDF(X[:, u])
+                ).flatten()
+            gXu.append(gXu_u)
+
     weights = []
     weight_contr = []
 
     for j, u in enumerate(subsets):
         if isinstance(u, int) or len(u) == 1:
-            fXu = np.array(
-                input_distr.getMarginal(u).computePDF(X[:, u].reshape((-1, 1)))
-            ).flatten()
-            gXu = np.array(
-                sampl_distr.getMarginal(u).computePDF(X[:, u].reshape((-1, 1)))
-            ).flatten()
+            fXu_j = fXu[j]
+            gXu_j = gXu[j]
         else:
-            fXu = np.array(input_distr.getMarginal(u).computePDF(X[:, u])).flatten()
-            gXu = np.array(sampl_distr.getMarginal(u).computePDF(X[:, u])).flatten()
-        weight_u = Y * fX / gX * np.sqrt(gXu / fXu)
+            fXu_j = fXu[j]
+            gXu_j = gXu[j]
+        weight_u = Y * fX / gX * np.sqrt(gXu_j / fXu_j)
         weights.append(weight_u)
 
         if contr_distrs is not None:
             h = contr_distrs[j]
-            hX = np.array(h.computePDF(X)).flatten()
-            if isinstance(u, int) or len(u) == 1:
-                hXu = np.array(
-                    h.getMarginal(u).computePDF(X[:, u].reshape((-1, 1)))
-                ).flatten()
+            if hX_cache is None:
+                hX = np.array(h.computePDF(X)).flatten()
             else:
-                hXu = np.array(h.getMarginal(u).computePDF(X[:, u])).flatten()
-            weight_contr_u = hX / gX * np.sqrt(gXu / hXu)
+                hX = hX_cache[j]
+            if hXu_cache is None:
+                if isinstance(u, int) or len(u) == 1:
+                    hXu = np.array(
+                        h.getMarginal(u).computePDF(X[:, u].reshape((-1, 1)))
+                    ).flatten()
+                else:
+                    hXu = np.array(h.getMarginal(u).computePDF(X[:, u])).flatten()
+            else:
+                hXu = hXu_cache[j][j]
+            weight_contr_u = hX / gX * np.sqrt(gXu_j / hXu)
             weight_contr.append(weight_contr_u)
 
     weights.append(Y * fX / gX)
     weights.append(Y**2 * fX / gX)
 
     if contr_distrs is not None:
-        hX1 = np.array(contr_distrs[-2].computePDF(X)).flatten()
-        hX2 = np.array(contr_distrs[-1].computePDF(X)).flatten()
+        if hX_cache is None:
+            hX1 = np.array(contr_distrs[-2].computePDF(X)).flatten()
+            hX2 = np.array(contr_distrs[-1].computePDF(X)).flatten()
+        else:
+            hX1 = hX_cache[-2]
+            hX2 = hX_cache[-1]
         weight_contr.append(hX1 / gX)
         weight_contr.append(hX2 / gX)
         return np.array(weights).T, np.array(weight_contr).T
@@ -120,13 +172,100 @@ def get_alpha_star(
         g_mixture = g_thetas
     nb_mix = len(alpha_0)
 
+    if subsets == "first_order":
+        subsets_list = [i for i in range(Xnp.shape[1])]
+    elif isinstance(subsets, list):
+        subsets_list = subsets
+    else:
+        raise RuntimeWarning("subsets must be ...")
+
+    fX = np.array(input_distr.computePDF(Xnp)).flatten()
+    fXu = []
+    gX_base = np.array(sampl_distr.computePDF(Xnp)).flatten()
+    gXu_base = []
+    component_pdf_X = np.column_stack(
+        [np.array(dist.computePDF(Xnp)).flatten() for dist in g_mixture]
+    )
+    component_pdf_u = []
+    hX_cache = [np.array(dist.computePDF(Xnp)).flatten() for dist in g_thetas]
+    hXu_cache = []
+
+    for u in subsets_list:
+        if isinstance(u, int) or len(u) == 1:
+            fXu_u = np.array(
+                input_distr.getMarginal(u).computePDF(Xnp[:, u].reshape((-1, 1)))
+            ).flatten()
+            gXu_u = np.array(
+                sampl_distr.getMarginal(u).computePDF(Xnp[:, u].reshape((-1, 1)))
+            ).flatten()
+        else:
+            fXu_u = np.array(input_distr.getMarginal(u).computePDF(Xnp[:, u])).flatten()
+            gXu_u = np.array(sampl_distr.getMarginal(u).computePDF(Xnp[:, u])).flatten()
+        fXu.append(fXu_u)
+        gXu_base.append(gXu_u)
+
+        if isinstance(u, int) or len(u) == 1:
+            component_pdf_u.append(
+                np.column_stack(
+                    [
+                        np.array(
+                            dist.getMarginal(u).computePDF(Xnp[:, u].reshape((-1, 1)))
+                        ).flatten()
+                        for dist in g_mixture
+                    ]
+                )
+            )
+        else:
+            component_pdf_u.append(
+                np.column_stack(
+                    [
+                        np.array(dist.getMarginal(u).computePDF(Xnp[:, u])).flatten()
+                        for dist in g_mixture
+                    ]
+                )
+            )
+
+        hXu_cache_j = []
+        for dist in g_thetas:
+            if isinstance(u, int) or len(u) == 1:
+                hXu_u = np.array(
+                    dist.getMarginal(u).computePDF(Xnp[:, u].reshape((-1, 1)))
+                ).flatten()
+            else:
+                hXu_u = np.array(dist.getMarginal(u).computePDF(Xnp[:, u])).flatten()
+            hXu_cache_j.append(hXu_u)
+        hXu_cache.append(hXu_cache_j)
+
     def is_weight_alpha_extend(alpha):
-        g_alpha = ot.Mixture(g_mixture, alpha)
+        alpha = np.asarray(alpha, dtype=float)
+        gX_alpha = component_pdf_X @ alpha
+        gXu_alpha = [pdf_u @ alpha for pdf_u in component_pdf_u]
 
         YfX, hX = compute_weights(
-            Xnp, Y, input_distr, g_alpha, contr_distrs=g_thetas, subsets=subsets
+            Xnp,
+            Y,
+            input_distr,
+            None,
+            contr_distrs=g_thetas,
+            subsets=subsets,
+            fX=fX,
+            fXu=fXu,
+            gX=gX_alpha,
+            gXu=gXu_alpha,
+            hX_cache=hX_cache,
+            hXu_cache=hXu_cache,
         )
-        W_gh = compute_weights(Xnp, np.ones(N), g_alpha, sampl_distr, subsets=subsets)
+        W_gh = compute_weights(
+            Xnp,
+            np.ones(N),
+            None,
+            None,
+            subsets=subsets,
+            fX=gX_alpha,
+            fXu=gXu_alpha,
+            gX=gX_base,
+            gXu=gXu_base,
+        )
 
         extend_YfX, extend_hX = get_extend(indices, YfX, hX)
         extend_sampl_alpha = get_extend(indices, W_gh)

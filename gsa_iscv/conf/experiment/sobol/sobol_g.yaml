@@ -1,9 +1,5 @@
 # @package _global_
 
 defaults:
-  - /setup: sobol
+  - /experiment/sobol: base
   - /test_case: sobol_g
-
-run: ${test_case.name}_sobol
-N: 20000
-n_rep: 100

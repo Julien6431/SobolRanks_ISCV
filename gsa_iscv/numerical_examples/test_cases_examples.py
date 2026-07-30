@@ -179,3 +179,16 @@ def fire_spread(rho):
     ot_fire_spread = ot.PythonFunction(dim, 1, _fire_spread)
 
     return ot_fire_spread, input_distr
+
+
+def exp_function(dim=10):
+    input_distr = ot.Normal(dim)
+
+    def f(x):
+        x = np.asarray(x)
+        exp_arr = np.exp(-np.arange(dim) / 10)
+        return [np.sum(x**2 * exp_arr)]
+
+    ot_f = ot.PythonFunction(dim, 1, f)
+
+    return ot_f, input_distr

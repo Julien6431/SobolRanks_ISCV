@@ -1,0 +1,3 @@
+_target_: gsa_iscv.numerical_examples.test_case_module.TestCaseLoader
+name: exp_function
+dim: 5

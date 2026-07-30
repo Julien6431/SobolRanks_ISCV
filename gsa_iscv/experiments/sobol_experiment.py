@@ -31,7 +31,7 @@ class SobolExperiment(BaseExperiment):
             estimator_cls = SOBOL_ESTIMATORS[estimator]
             rows = []
             if estimator == "ranks":
-                for n in tqdm(range(self.n_rep)):
+                for _ in tqdm(range(self.n_rep)):
                     X = self.input_distr.getSample(2 * self.N)
                     Y = self.phi(X)
                     rows.append(
@@ -47,7 +47,7 @@ class SobolExperiment(BaseExperiment):
                         N = 2 * self.N // (self.test_case.dim + 1)
                 else:
                     N = self.N
-                for n in tqdm(range(self.n_rep)):
+                for _ in tqdm(range(self.n_rep)):
                     rows.append(
                         self._instantiate_estimator(
                             estimator_cls, N=N, **self.kwargs
