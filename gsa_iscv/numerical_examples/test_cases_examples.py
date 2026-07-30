@@ -192,3 +192,19 @@ def exp_function(dim=10):
     ot_f = ot.PythonFunction(dim, 1, f)
 
     return ot_f, input_distr
+
+
+def genz_function(dim):
+    input_distr = ot.Normal(dim)
+
+    c = 1
+    mu = 2.5 / np.sqrt(dim)
+
+    def f(x):
+        x = np.asarray(x)
+        sum = np.sum(c * (x - mu) ** 2)
+        return [np.exp(-sum)]
+
+    ot_f = ot.PythonFunction(dim, 1, f)
+
+    return ot_f, input_distr

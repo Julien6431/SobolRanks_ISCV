@@ -10,6 +10,7 @@ from .test_cases_examples import (
     exp_function,
     fire_spread,
     gaussian_linear,
+    genz_function,
     sobol_function,
 )
 
@@ -56,6 +57,10 @@ class TestCaseLoader:
                 dim = kwargs.get("dim", 10)
                 self._case_metadata["dim"] = dim
                 self.phi, self.input_distr = exp_function(dim)
+            elif self.name == "genz":
+                dim = kwargs.get("dim", 10)
+                self._case_metadata["dim"] = dim
+                self.phi, self.input_distr = genz_function(dim)
             else:
                 raise ValueError(
                     f"Unknown test case name '{self.name}'. Provide phi and input_distr for a custom case."
