@@ -4,5 +4,3 @@ defaults:
   - /setup: shapley
 
 run: ${test_case.name}_shapley_${now:%Y-%m-%d}_${now:%H-%M-%S}
-N: 10000
-n_rep: 100

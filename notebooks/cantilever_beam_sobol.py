@@ -20,7 +20,7 @@ from gsa_iscv.multiple_expectations_algorithms import (
 from gsa_iscv.utils.plot_figures import plot_boxplots
 
 test_case = TestCaseLoader(name="cantilever_beam", method_sobol="ranks")
-# test_case = TestCase(name="sobol_g", a=np.arange(1, 7), method_sobol="ranks")
+# test_case = TestCaseLoader(name="sobol_g", a=np.arange(1, 7))
 phi = test_case.get_phi()
 input_distr = test_case.get_input_distr()
 

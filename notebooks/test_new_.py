@@ -3,26 +3,25 @@
 import numpy as np
 import openturns as ot
 
-from gsa_iscv.methods.shapley_estimators import ShapleyISCVkNN, ShapleyMCkNN
-from gsa_iscv.methods.sobol_estimators import SobolISCVRanks
-from gsa_iscv.numerical_examples import TestCase
+from gsa_iscv.methods import MCkNN, Method, ShapleyISCV, SobolISCV
+from gsa_iscv.numerical_examples import TestCaseLoader
 
-test_case = TestCase(name="cantilever_beam", method_sobol="ranks", N_ref=10**3)
+test_case = TestCaseLoader(name="cantilever_beam")
 phi_cb = test_case.get_phi()
 input_distr_cb = test_case.get_input_distr()
 
 # %%
 
-est = ShapleyISCVkNN(phi_cb, input_distr_cb, 10**4, alphas="g_esp_var")
+est = ShapleyISCV(phi_cb, input_distr_cb, 10**4, alphas="g_esp_var")
 est.get_indices()
 # %%
 
 X = input_distr_cb.getSample(10**4)
 Y = np.array(phi_cb(X)).flatten()
-est = ShapleyMCkNN(np.array(X), Y, standardisation=True)
+est = MCkNN.from_data(Method(kind="shapley"), np.array(X), Y, standardisation=True)
 est.get_indices()
 # %%
-est = SobolISCVRanks(phi_cb, input_distr_cb, 10**4, subsets="total_order")
+est = SobolISCV(phi_cb, input_distr_cb, 10**4, method=Method(kind="sobol_total"))
 est.get_indices()
 # %%
 

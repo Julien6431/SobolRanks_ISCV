@@ -1,4 +1,8 @@
+import logging
+
 import numpy as np
+
+log = logging.getLogger(__name__)
 
 """
 ---------------------------------------------------------------------------
@@ -67,9 +71,9 @@ def EMGM(X, W, nGM, diag=False):
             converged = eps < tol * abs(llh[t])
 
     if converged:
-        print("Converged in", t, "steps.")
+        log.debug("EMGM converged in %s steps.", t)
     else:
-        print("Not converged in ", maxiter, " steps.")
+        log.debug("EMGM did not converge in %s steps.", maxiter)
 
     return mu, si, pi
 
