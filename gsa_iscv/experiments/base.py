@@ -9,7 +9,14 @@ log = get_pylogger(__name__)
 
 
 class BaseExperiment:
+    figure_methods = None
+    figure_xlabel_template = "$S_{{{i}}}$"
+
     def __init__(self, estimators, N, n_rep, test_case, **kwargs):
+        if N <= 0:
+            raise ValueError("N must be positive")
+        if n_rep <= 0:
+            raise ValueError("n_rep must be positive")
         self.estimators = estimators
         self.N = N
         self.n_rep = n_rep
@@ -24,7 +31,7 @@ class BaseExperiment:
         self.metrics_dir = Path("metrics")
         self.metrics_dir.mkdir(parents=True, exist_ok=True)
 
-        log.info("Experiment instanciated")
+        log.info("Experiment instantiated")
 
     def __call__(self):
         self.run_experiment()
@@ -39,9 +46,10 @@ class BaseExperiment:
             and getattr(estimator_cls, "supports_from_data", False)
         ):
             return estimator_cls.from_data(self.method, X, Y, **kwargs)
-        return estimator_cls(
-            self.phi, self.input_distr, N, method=self.method, **kwargs
+        estimator = estimator_cls(
+            self.phi, self.input_distr, N, method=self.method, fit=False, **kwargs
         )
+        return estimator.fit()
 
     def run_experiment(self):
         raise NotImplementedError("run_experiment not implemented")
@@ -75,7 +83,11 @@ class BaseExperiment:
             first_order_data["ref_values"] = ref_values
 
         if len(first_order_data) > 0:
-            fig, _ = plot_boxplots(first_order_data)
+            fig, _ = plot_boxplots(
+                first_order_data,
+                methods=self.figure_methods,
+                xlabel_template=self.figure_xlabel_template,
+            )
             fig.savefig(
                 f"{self.fig_dir}/{self.test_case.name}_first_order.pdf",
                 bbox_inches="tight",
@@ -83,7 +95,11 @@ class BaseExperiment:
             )
 
         if len(total_order_data) > 0:
-            fig, _ = plot_boxplots(total_order_data)
+            fig, _ = plot_boxplots(
+                total_order_data,
+                methods=self.figure_methods,
+                xlabel_template=self.figure_xlabel_template,
+            )
             fig.savefig(
                 f"{self.fig_dir}/{self.test_case.name}_total_order.pdf",
                 bbox_inches="tight",

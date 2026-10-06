@@ -18,15 +18,27 @@ class BaseEstimator:
     dim: int = 0
     supports_from_data: bool = False
     _fitted: bool = False
+    _valid_method_kinds = {"sobol_first", "sobol_total", "shapley"}
 
     def __init__(self, phi, input_distr, N, method=None, **kwargs):
         self.method = method if isinstance(method, Method) else Method(**(method or {}))
+        if self.method.kind not in self._valid_method_kinds:
+            raise ValueError(f"Unknown method kind: {self.method.kind}")
+        if N <= 0:
+            raise ValueError("N must be positive")
         self.phi = phi
         self.input_distr = input_distr
         self.N = N
         self.dim = input_distr.getDimension()
         self.kwargs = kwargs
         self._fitted = False
+
+    def fit(self):
+        raise NotImplementedError
+
+    def _require_fitted(self):
+        if not self._fitted:
+            raise RuntimeError(f"{self.__class__.__name__} must be fitted before use")
 
     @classmethod
     def from_data(cls, method, X, Y, **kwargs):

@@ -16,6 +16,28 @@ SHAPLEY_ESTIMATORS = {
 
 
 class ShapleyExperiment(BaseExperiment):
+    figure_xlabel_template = "$Sh_{{{i}}}$"
+
+    figure_methods = {
+        "ref_values": {
+            "label": "Reference value",
+            "color": "red",
+            "is_reference": True,
+        },
+        "mc": {
+            "label": "MC",
+            "color": "#FFFF00",
+        },
+        "mc_knn": {
+            "label": "MC kNN",
+            "color": "#00FF00",
+        },
+        "iscv_knn": {
+            "label": "IS-CV kNN",
+            "color": "#FF00FF",
+        },
+    }
+
     def __init__(self, estimators, N, n_rep, test_case, method=None, **kwargs):
         super().__init__(estimators, N, n_rep, test_case, **kwargs)
 
@@ -41,6 +63,11 @@ class ShapleyExperiment(BaseExperiment):
                 elif estimator == "mc":
                     Nv = self.N // 2
                     Nu_pf = int(Nv / (2**self.test_case.dim - 2) // 2)
+                    if Nu_pf <= 0:
+                        raise ValueError(
+                            "N is too small for Shapley MC with this dimension: "
+                            f"computed Nu={Nu_pf}. Increase N or disable estimator 'mc'."
+                        )
                     data[n] = self._instantiate_estimator(
                         estimator_cls, N=Nv, Nu=Nu_pf, **self.kwargs
                     ).get_indices()

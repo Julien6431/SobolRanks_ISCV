@@ -25,7 +25,22 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["gsa_iscv"]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["gsa_iscv*"]
+
+[tool.setuptools.package-data]
+gsa_iscv = ["conf/*.yaml", "conf/**/*.yaml"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
 
 [tool.ruff]
 ignore = ["E731"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: estimator integration tests that perform numerical sampling/optimization",
+]

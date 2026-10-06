@@ -69,36 +69,43 @@ class MCkNN(BaseEstimator):
     ):
         est = cls.__new__(cls)
         est.method = method if isinstance(method, Method) else Method(**(method or {}))
+        if est.method.kind not in est._valid_method_kinds:
+            raise ValueError(f"Unknown method kind: {est.method.kind}")
+        est.phi = None
+        est.input_distr = None
         est.X = np.array(X)
         est.Y = np.array(Y).flatten()
         est.N = est.X.shape[0]
         est.dim = est.X.shape[1]
         est.kwargs = kwargs
+        est.Nu = Nu if Nu is not None else est.N
+        est.standardisation = standardisation
+        est.agg_proc = agg_proc
+        est._fitted = False
+        return est.fit()
 
-        if Nu is None:
-            Nu = est.N
-
-        if standardisation:
-            marginal_esps = np.mean(est.X, axis=0)
-            marginal_stds = np.std(est.X, axis=0, ddof=1)
-            Z = (est.X - marginal_esps) / marginal_stds
+    def fit(self):
+        if self.standardisation:
+            marginal_esps = np.mean(self.X, axis=0)
+            marginal_stds = np.std(self.X, axis=0, ddof=1)
+            Z = (self.X - marginal_esps) / marginal_stds
         else:
-            Z = est.X
+            Z = self.X
 
-        esp = np.mean(est.Y)
-        var = np.var(est.Y, ddof=1)
+        esp = np.mean(self.Y)
+        var = np.var(self.Y, ddof=1)
 
         def get_closed_sobol(u):
-            return csobol_PF_gd(u, Z, est.Y, Nu) - esp**2
+            return csobol_PF_gd(u, Z, self.Y, self.Nu) - esp**2
 
-        est.esp = esp
-        est.var = var
-        est.get_closed_sobol = get_closed_sobol
-        est.agg_proc = agg_proc
-        est._fitted = True
-        return est
+        self.esp = esp
+        self.var = var
+        self.get_closed_sobol = get_closed_sobol
+        self._fitted = True
+        return self
 
     def get_indices(self):
+        self._require_fitted()
         return _shapley_from_closed(
             self.dim, self.var, self.get_closed_sobol, self.agg_proc
         )
@@ -106,14 +113,25 @@ class MCkNN(BaseEstimator):
 
 class MC(BaseEstimator):
     def __init__(
-        self, phi, input_distr, N, method=None, Nu=1, agg_proc="subsets", **kwargs
+        self,
+        phi,
+        input_distr,
+        N,
+        method=None,
+        Nu=1,
+        agg_proc="subsets",
+        fit=True,
+        **kwargs,
     ):
         if method is None:
             method = Method(kind="shapley")
         super().__init__(phi, input_distr, N, method=method, **kwargs)
         self.Nu = Nu
         self.agg_proc = agg_proc
+        if fit:
+            self.fit()
 
+    def fit(self):
         X = self.input_distr.getSample(self.N)
         Y = np.array(self.phi(X)).flatten()
         self.esp = np.mean(Y)
@@ -124,27 +142,34 @@ class MC(BaseEstimator):
 
         self.get_closed_sobol = get_closed_sobol
         self._fitted = True
+        return self
 
     def get_indices(self):
+        self._require_fitted()
         return _shapley_from_closed(
             self.dim, self.var, self.get_closed_sobol, self.agg_proc
         )
 
 
 class ShapleyISCV(BaseEstimator):
-    def __init__(self, phi, input_distr, N, method=None, agg_proc="subsets", **kwargs):
+    def __init__(
+        self, phi, input_distr, N, method=None, agg_proc="subsets", fit=True, **kwargs
+    ):
         if method is None:
             method = Method(kind="shapley")
         super().__init__(phi, input_distr, N, method=method, **kwargs)
         self.agg_proc = agg_proc
+        if fit:
+            self.fit()
 
-        if agg_proc == "subsets":
+    def fit(self):
+        if self.agg_proc == "subsets":
             ps = powerset(range(self.dim))
             subsets = list(ps)[1:-1]
-        elif agg_proc == "rand_perm":
+        elif self.agg_proc == "rand_perm":
             subsets = None
         else:
-            raise ValueError(f"Unknown agg_proc: {agg_proc}")
+            raise ValueError(f"Unknown agg_proc: {self.agg_proc}")
 
         (
             g_thetas,
@@ -174,8 +199,10 @@ class ShapleyISCV(BaseEstimator):
         expectations = dict(zip(subsets, hat_I[:-2] - self.esp**2))
         self.get_closed_sobol = lambda u: expectations[u]
         self._fitted = True
+        return self
 
     def get_indices(self):
+        self._require_fitted()
         return _shapley_from_closed(
             self.dim, self.var, self.get_closed_sobol, self.agg_proc
         )

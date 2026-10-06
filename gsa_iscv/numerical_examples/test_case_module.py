@@ -26,6 +26,8 @@ class TestCaseLoader:
         self._reference_values = None
         self._reference_method = None
         self._reference_N = None
+        self.default_ref_N = None
+        self.default_ref_method = None
         self._reference_metadata = {}
         self._case_metadata = {}
 
@@ -138,6 +140,12 @@ class TestCaseLoader:
             )
 
     def load_reference_values(self, N=None, method=None):
+        if N is None and self.default_ref_N is None:
+            raise ValueError("N must be provided when no default reference N is set")
+        if method is None and self.default_ref_method is None:
+            raise ValueError(
+                "method must be provided when no default reference method is set"
+            )
         N = N if N is not None else self.default_ref_N
         method = method if method is not None else self.default_ref_method
         path = self._ref_values_path(N)
@@ -155,6 +163,12 @@ class TestCaseLoader:
         return None
 
     def get_Sobol_refValues(self, N=None, method=None, compute_exp=False):
+        if N is None and self.default_ref_N is None:
+            raise ValueError("N must be provided when no default reference N is set")
+        if method is None and self.default_ref_method is None:
+            raise ValueError(
+                "method must be provided when no default reference method is set"
+            )
         N = N if N is not None else self.default_ref_N
         method = method if method is not None else self.default_ref_method
         if (

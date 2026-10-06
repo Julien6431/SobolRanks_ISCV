@@ -1,6 +1,6 @@
 _target_: gsa_iscv.experiments.sobol_experiment.SobolExperiment
 estimators:
-  - ranks
+  #- ranks
   - pick_freeze
   - iscv_ranks
 method:
@@ -8,3 +8,4 @@ method:
 N: ${N}
 n_rep: ${n_rep}
 test_case: ${test_case}
+alphas: g_esp_var

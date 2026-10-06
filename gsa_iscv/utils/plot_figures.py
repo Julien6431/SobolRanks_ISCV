@@ -43,12 +43,15 @@ def style_boxplot(bp, face_color, median_color="black"):
 
 def plot_boxplots(
     data,
-    methods=METHODS,
+    methods=None,
     title=None,
     figsize=(12, 12),
     box_width=0.51,
     legend_loc="upper left",
+    xlabel_template="$S_{{{i}}}$",
 ):
+    if methods is None:
+        methods = METHODS
     methods = {k: v for k, v in methods.items() if k in data}
 
     if len(methods) == 0:
@@ -67,7 +70,7 @@ def plot_boxplots(
 
     fig, ax = plt.subplots(figsize=figsize)
 
-    xlabels = [f"$S_{{{i}}}$" for i in range(1, J + 1)]
+    xlabels = [xlabel_template.format(i=i) for i in range(1, J + 1)]
 
     legend_handles = []
     legend_labels = []

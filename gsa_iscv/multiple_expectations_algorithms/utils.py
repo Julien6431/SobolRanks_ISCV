@@ -19,6 +19,8 @@ def get_indices(X, subsets="first_order"):
             nbrs = NearestNeighbors(n_neighbors=2, algorithm="ball_tree").fit(X[:, u])
             _, indices_u = nbrs.kneighbors(X[:, u])
             indices[:, i, :] = indices_u
+    else:
+        raise ValueError("subsets must be 'first_order' or a list of subsets")
     return indices
 
 
@@ -69,7 +71,7 @@ def compute_weights(
     elif isinstance(subsets, list):
         pass
     else:
-        raise RuntimeWarning("subsets must be ...")
+        raise ValueError("subsets must be 'first_order' or a list of subsets")
 
     if fXu is None:
         fXu = []
@@ -177,7 +179,7 @@ def get_alpha_star(
     elif isinstance(subsets, list):
         subsets_list = subsets
     else:
-        raise RuntimeWarning("subsets must be ...")
+        raise ValueError("subsets must be 'first_order' or a list of subsets")
 
     fX = np.array(input_distr.computePDF(Xnp)).flatten()
     fXu = []

@@ -41,10 +41,15 @@ class SobolExperiment(BaseExperiment):
                     )
             else:
                 if estimator == "pick_freeze":
-                    if self.method.kind == "total_order":
+                    if self.method.kind == "sobol_total":
                         N = 2 * self.N // (self.test_case.dim + 2)
                     else:
                         N = 2 * self.N // (self.test_case.dim + 1)
+                    if N <= 0:
+                        raise ValueError(
+                            "N is too small for pick_freeze with this dimension: "
+                            f"computed Saltelli N={N}. Increase N."
+                        )
                 else:
                     N = self.N
                 for _ in tqdm(range(self.n_rep)):

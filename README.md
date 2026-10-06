@@ -37,22 +37,21 @@ Config files are under `gsa_iscv/conf/`:
 ## 🎯 Core API Usage
 
 ```python
-from gsa_iscv.numerical_examples.TestCases import TestCase
-from gsa_iscv.methods.shapley_estimators import ShapleyISCVkNN
-from gsa_iscv.methods.sobol_estimators import SobolISCVRanks
+from gsa_iscv.methods import Method, ShapleyISCV, SobolISCV
+from gsa_iscv.numerical_examples import TestCaseLoader
 
 N = 10_000
 
-test_case = TestCase(name="cantilever_beam")
+test_case = TestCaseLoader(name="cantilever_beam")
 phi = test_case.get_phi()
 input_distr = test_case.get_input_distr()
 
-# Shapley indices via IS + CV (kNN)
-shapley = ShapleyISCVkNN(phi, input_distr, N, alphas="g_var_esp")
+# Shapley indices via IS + CV
+shapley = ShapleyISCV(phi, input_distr, N, alphas="g_esp_var")
 shap_indices = shapley.get_indices()
 
 # Sobol indices via IS + CV
-sobol = SobolISCVRanks(phi, input_distr, N, subsets="total_order")
+sobol = SobolISCV(phi, input_distr, N, method=Method(kind="sobol_total"))
 sobol_indices = sobol.get_indices()
 
 print("Shapley:", shap_indices)
@@ -67,12 +66,24 @@ print("Sobol:", sobol_indices)
 uv run -m gsa_iscv.main
 ```
 
+### Sobol experiment
+
+```bash
+uv run -m gsa_iscv.main experiment=sobol/sobol_g N=20000 n_rep=10
+```
+
+### Shapley experiment
+
+```bash
+uv run -m gsa_iscv.main experiment=shapley/sobol_g N=20000 n_rep=10
+```
+
 ### Override config with command line
 
 `gsa_iscv.main` is configured with Hydra. Use overrides like:
 
 ```bash
-uv run -m gsa_iscv.main experiment=some_case N=20000
+uv run -m gsa_iscv.main experiment=sobol/sobol_g N=20000
 ```
 
 > Confirm the exact key structure from `gsa_iscv/conf/config.yaml` and `gsa_iscv/conf/experiment/sobol.yaml`.
