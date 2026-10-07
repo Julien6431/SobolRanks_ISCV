@@ -42,14 +42,14 @@ class TestCaseLoader:
             elif self.name == "gaussian_linear":
                 self.phi, self.input_distr = gaussian_linear()
             elif "sobol_g" in self.name:
-                if "a" in kwargs:
-                    a = kwargs.get("a")
+                a = kwargs.get("a")
+                if a is not None:
+                    a = np.asarray(a)
                     self._case_metadata["a"] = a
-                elif "dim" in kwargs:
-                    a = np.ones(kwargs.get("dim"))
-                    self._case_metadata["dim"] = kwargs.get("dim")
                 else:
-                    a = np.ones(3)
+                    dim = kwargs.get("dim", 3)
+                    a = np.ones(dim)
+                    self._case_metadata["dim"] = dim
                 self.phi, self.input_distr = sobol_function(a)
             elif self.name == "fire_spread":
                 rho = kwargs.get("rho", -0.8)

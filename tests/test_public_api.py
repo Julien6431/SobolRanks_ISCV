@@ -3,9 +3,9 @@ from importlib.resources import files
 import numpy as np
 import pytest
 
+from gsa_iscv.experiments.base import BaseExperiment
 from gsa_iscv.methods import MCkNN, Method, Saltelli, ShapleyISCV, SobolISCV, SobolRanks
 from gsa_iscv.methods.base import BaseEstimator
-from gsa_iscv.experiments.base import BaseExperiment
 from gsa_iscv.multiple_expectations_algorithms.utils import get_indices
 from gsa_iscv.numerical_examples import TestCaseLoader as CaseLoader
 
@@ -62,13 +62,31 @@ def test_public_api_imports():
 def test_hydra_config_is_packaged():
     assert files("gsa_iscv.conf").joinpath("config.yaml").is_file()
     assert files("gsa_iscv.conf").joinpath("setup", "sobol.yaml").is_file()
-    assert files("gsa_iscv.conf").joinpath("experiment", "shapley", "base.yaml").is_file()
+    assert (
+        files("gsa_iscv.conf").joinpath("experiment", "shapley", "base.yaml").is_file()
+    )
 
 
 def test_test_case_loader_returns_callable_case():
     test_case = CaseLoader.gaussian_linear()
 
     assert test_case.name == "gaussian_linear"
+    assert test_case.dim == 3
+    assert test_case.get_input_distr().getDimension() == 3
+    assert test_case.get_phi().getInputDimension() == 3
+
+
+def test_sobol_g_loader_honors_dim_when_a_is_null():
+    test_case = CaseLoader(name="sobol_g", a=None, dim=6)
+
+    assert test_case.dim == 6
+    assert test_case.get_input_distr().getDimension() == 6
+    assert test_case.get_phi().getInputDimension() == 6
+
+
+def test_sobol_g_loader_prefers_explicit_coefficients():
+    test_case = CaseLoader(name="sobol_g", a=[1.0, 2.0, 3.0], dim=6)
+
     assert test_case.dim == 3
     assert test_case.get_input_distr().getDimension() == 3
     assert test_case.get_phi().getInputDimension() == 3
