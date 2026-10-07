@@ -1,0 +1,197 @@
+from pathlib import Path
+
+import numpy as np
+import openturns as ot
+
+from gsa_iscv.methods import MC, Method, Saltelli
+from gsa_iscv.numerical_examples.test_case_module import TestCaseLoader
+
+REF_VALUES_DIR = Path(__file__).resolve().parent / "ref_values"
+TARGETS = ("sobol_first", "sobol_total", "shapley", "all")
+
+
+def parse_coefficients(a_string: str | None) -> list[float] | None:
+    if a_string is None:
+        return None
+    return [float(x.strip()) for x in a_string.split(",") if x.strip()]
+
+
+def seed_everything(seed: int):
+    np.random.seed(seed)
+    ot.RandomGenerator.SetSeed(seed)
+
+
+def make_test_case(name: str, dim=None, a=None, rho=None) -> TestCaseLoader:
+    kwargs = {}
+    if name == "sobol_g":
+        if a is not None:
+            kwargs["a"] = a
+        elif dim is not None:
+            kwargs["dim"] = dim
+    elif name in {"exp_function", "genz"} and dim is not None:
+        kwargs["dim"] = dim
+    elif name == "fire_spread" and rho is not None:
+        kwargs["rho"] = rho
+    return TestCaseLoader(name=name, **kwargs)
+
+
+def cantilever_latent_mean_cov():
+    mu_fx, sigma_fx, _ = ot.LogNormalMuSigmaOverMu(556.8, 0.08).evaluate()
+    mu_fy, sigma_fy, _ = ot.LogNormalMuSigmaOverMu(453.6, 0.08).evaluate()
+    mu_e, sigma_e, _ = ot.LogNormalMuSigmaOverMu(200, 0.06).evaluate()
+
+    mean = np.array([mu_fx, mu_fy, mu_e, 0.062, 0.0987, 4.29])
+    std = np.array([sigma_fx, sigma_fy, sigma_e, 0.1 * 0.062, 0.1 * 0.0987, 0.1 * 4.29])
+    cov = np.diag(std**2)
+    return mean, cov
+
+
+def transform_cantilever_latent(z):
+    z = np.asarray(z)
+    return np.array([np.exp(z[0]), np.exp(z[1]), np.exp(z[2]), z[3], z[4], z[5]])
+
+
+def make_cantilever_latent_case() -> TestCaseLoader:
+    physical_case = TestCaseLoader(name="cantilever_beam")
+    physical_phi = physical_case.get_phi()
+    mean, cov = cantilever_latent_mean_cov()
+
+    def latent_phi(z):
+        return list(physical_phi(transform_cantilever_latent(z)))
+
+    input_distr = ot.Normal(ot.Point(mean), ot.CovarianceMatrix(cov))
+    phi = ot.PythonFunction(6, 1, latent_phi)
+    return TestCaseLoader.custom(phi, input_distr, name="cantilever_beam_latent")
+
+
+def use_cantilever_latent_transform(test_case_name: str, transform: str) -> bool:
+    if test_case_name != "cantilever_beam":
+        return False
+    return transform in {"auto", "cantilever_lognormal_latent"}
+
+
+def compute_sobol(test_case: TestCaseLoader, target: str, N: int):
+    if target == "sobol_first":
+        method = Method(kind="sobol_first")
+        values = Saltelli(
+            test_case.get_phi(), test_case.get_input_distr(), N, method
+        ).get_indices()
+        columns = [f"S{i}" for i in range(1, test_case.dim + 1)]
+    elif target == "sobol_total":
+        method = Method(kind="sobol_total")
+        values = Saltelli(
+            test_case.get_phi(), test_case.get_input_distr(), N, method
+        ).get_indices()
+        columns = [f"S{i}" for i in range(1, test_case.dim + 1)] + [
+            f"ST{i}" for i in range(1, test_case.dim + 1)
+        ]
+    else:
+        raise ValueError(f"Unknown Sobol target: {target}")
+    return np.asarray(values), np.asarray(columns)
+
+
+def compute_shapley(test_case: TestCaseLoader, N: int, Nu: int | None):
+    Nu = N if Nu is None else Nu
+    estimator = MC(
+        test_case.get_phi(),
+        test_case.get_input_distr(),
+        N,
+        method=Method(kind="shapley"),
+        Nu=Nu,
+    )
+    values = estimator.get_indices()
+    columns = np.asarray([f"Sh{i}" for i in range(1, test_case.dim + 1)])
+    return np.asarray(values), columns
+
+
+def build_output_path(
+    output_dir: Path,
+    test_case_name: str,
+    target: str,
+    N: int,
+    seed: int,
+    transform: str,
+):
+    safe_transform = transform.replace("_", "-")
+    return (
+        output_dir / f"{test_case_name}_{target}_N{N}_seed{seed}_{safe_transform}.npz"
+    )
+
+
+def save_results(path: Path, **arrays):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, **arrays)
+
+
+def compute_reference_indices(
+    test_case_name: str,
+    target: str,
+    N: int,
+    Nu: int | None = None,
+    seed: int = 42,
+    dim: int | None = None,
+    a: list[float] | None = None,
+    rho: float | None = None,
+    transform: str = "auto",
+):
+    if N <= 0:
+        raise ValueError("N must be positive")
+    if Nu is not None and Nu <= 0:
+        raise ValueError("Nu must be positive")
+    if target not in TARGETS:
+        raise ValueError(f"target must be one of {TARGETS}")
+    if (
+        transform == "cantilever_lognormal_latent"
+        and test_case_name != "cantilever_beam"
+    ):
+        raise ValueError(
+            "cantilever_lognormal_latent can only be used with cantilever_beam"
+        )
+
+    seed_everything(seed)
+    test_case = make_test_case(test_case_name, dim=dim, a=a, rho=rho)
+    shapley_case = (
+        make_cantilever_latent_case()
+        if use_cantilever_latent_transform(test_case_name, transform)
+        else test_case
+    )
+
+    results = {
+        "test_case": np.asarray(test_case_name),
+        "target": np.asarray(target),
+        "N": np.asarray(N),
+        "Nu": np.asarray(N if Nu is None else Nu),
+        "seed": np.asarray(seed),
+        "dim": np.asarray(test_case.dim),
+        "transform": np.asarray(transform),
+    }
+
+    if target in {"sobol_first", "all"}:
+        values, columns = compute_sobol(test_case, "sobol_first", N)
+        results["sobol_first_values"] = values
+        results["sobol_first_columns"] = columns
+        if target == "sobol_first":
+            results["values"] = values
+            results["columns"] = columns
+
+    if target in {"sobol_total", "all"}:
+        values, columns = compute_sobol(test_case, "sobol_total", N)
+        results["sobol_total_values"] = values
+        results["sobol_total_columns"] = columns
+        if target == "sobol_total":
+            results["values"] = values
+            results["columns"] = columns
+
+    if target in {"shapley", "all"}:
+        values, columns = compute_shapley(shapley_case, N, Nu)
+        results["shapley_values"] = values
+        results["shapley_columns"] = columns
+        if target == "shapley":
+            results["values"] = values
+            results["columns"] = columns
+        if shapley_case.name == "cantilever_beam_latent":
+            mean, cov = cantilever_latent_mean_cov()
+            results["latent_mean"] = mean
+            results["latent_cov"] = cov
+
+    return results

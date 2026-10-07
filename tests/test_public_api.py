@@ -3,6 +3,13 @@ from importlib.resources import files
 import numpy as np
 import pytest
 
+from gsa_iscv.numerical_examples.reference_indices import (
+    REF_VALUES_DIR,
+    cantilever_latent_mean_cov,
+    make_test_case,
+    transform_cantilever_latent,
+    use_cantilever_latent_transform,
+)
 from gsa_iscv.experiments.base import BaseExperiment
 from gsa_iscv.methods import MCkNN, Method, Saltelli, ShapleyISCV, SobolISCV, SobolRanks
 from gsa_iscv.methods.base import BaseEstimator
@@ -90,6 +97,44 @@ def test_sobol_g_loader_prefers_explicit_coefficients():
     assert test_case.dim == 3
     assert test_case.get_input_distr().getDimension() == 3
     assert test_case.get_phi().getInputDimension() == 3
+
+
+def test_reference_script_builds_sobol_g_case_from_coefficients():
+    test_case = make_test_case("sobol_g", dim=6, a=[1.0, 2.0, 3.0], rho=None)
+
+    assert test_case.dim == 3
+
+
+def test_reference_values_dir_is_under_numerical_examples():
+    expected = "gsa_iscv/numerical_examples/ref_values"
+
+    assert REF_VALUES_DIR.as_posix().endswith(expected)
+
+
+def test_cantilever_latent_transform_applies_exp_to_lognormal_coordinates():
+    z = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+
+    transformed = transform_cantilever_latent(z)
+
+    np.testing.assert_allclose(transformed[:3], np.exp(z[:3]))
+    np.testing.assert_allclose(transformed[3:], z[3:])
+
+
+def test_cantilever_latent_mean_cov_are_independent_gaussian():
+    mean, cov = cantilever_latent_mean_cov()
+
+    assert mean.shape == (6,)
+    assert cov.shape == (6, 6)
+    np.testing.assert_allclose(cov, np.diag(np.diag(cov)))
+    assert np.all(np.diag(cov) > 0)
+
+
+def test_reference_script_transform_auto_only_for_cantilever():
+    assert use_cantilever_latent_transform("cantilever_beam", "auto")
+    assert not use_cantilever_latent_transform("exp_function", "auto")
+    assert not use_cantilever_latent_transform(
+        "exp_function", "cantilever_lognormal_latent"
+    )
 
 
 def test_get_indices_rejects_invalid_subset_spec():
