@@ -9,3 +9,4 @@ method:
 N: ${N}
 n_rep: ${n_rep}
 test_case: ${test_case}
+alphas: g_opt

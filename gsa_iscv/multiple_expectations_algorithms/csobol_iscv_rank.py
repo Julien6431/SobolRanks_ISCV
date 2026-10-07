@@ -72,6 +72,16 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
             rdn_ind = np.random.choice(range(nb_esp - 2), replace=False, size=10)
             g_mixture = [g_thetas[i] for i in rdn_ind] + g_thetas[-2:]
             alpha0 = (np.sqrt(weights) * hat_I)[np.append(rdn_ind, [-2, -1])]
+        elif alphas == "g_opt":
+            g_alpha_star = g_thetas[-2]
+            return (
+                g_thetas,
+                g_alpha_star,
+                hat_I,
+                new_input_distr,
+                marginal_esps,
+                marginal_stds,
+            )
 
         alpha0 = alpha0 / np.sum(alpha0)
         alpha_star = get_alpha_star(

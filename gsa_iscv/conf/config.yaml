@@ -6,7 +6,7 @@ defaults:
   - paths: default
   - experiment: sobol/cantilever_beam
 
-N: 20000
+N: 10000
 n_rep: 100
 seed: 42
 
