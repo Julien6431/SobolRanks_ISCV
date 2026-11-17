@@ -65,8 +65,25 @@ class MCkNN(BaseEstimator):
 
     @classmethod
     def from_data(
-        cls, method, X, Y, Nu=None, standardisation=False, agg_proc="subsets", **kwargs
+        cls,
+        method,
+        X,
+        Y,
+        Nu=None,
+        standardisation=False,
+        agg_proc="subsets",
+        marginal_esps=None,
+        marginal_stds=None,
+        **kwargs,
     ):
+        """Build a kNN Shapley estimator from a given sample.
+
+        If ``standardisation`` is True, the kNN searches are performed on
+        ``(X - marginal_esps) / marginal_stds``. When the marginal moments are
+        not provided, empirical means and standard deviations are used. Passing
+        the theoretical moments of the input distribution reproduces the
+        pre-processing applied by the IS-CV estimator.
+        """
         est = cls.__new__(cls)
         est.method = method if isinstance(method, Method) else Method(**(method or {}))
         if est.method.kind not in est._valid_method_kinds:
@@ -80,14 +97,24 @@ class MCkNN(BaseEstimator):
         est.kwargs = kwargs
         est.Nu = Nu if Nu is not None else est.N
         est.standardisation = standardisation
+        est.marginal_esps = marginal_esps
+        est.marginal_stds = marginal_stds
         est.agg_proc = agg_proc
         est._fitted = False
         return est.fit()
 
     def fit(self):
         if self.standardisation:
-            marginal_esps = np.mean(self.X, axis=0)
-            marginal_stds = np.std(self.X, axis=0, ddof=1)
+            marginal_esps = (
+                np.mean(self.X, axis=0)
+                if self.marginal_esps is None
+                else np.asarray(self.marginal_esps, dtype=float)
+            )
+            marginal_stds = (
+                np.std(self.X, axis=0, ddof=1)
+                if self.marginal_stds is None
+                else np.asarray(self.marginal_stds, dtype=float)
+            )
             Z = (self.X - marginal_esps) / marginal_stds
         else:
             Z = self.X

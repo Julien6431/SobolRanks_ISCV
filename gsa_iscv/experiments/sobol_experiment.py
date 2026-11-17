@@ -12,6 +12,17 @@ SOBOL_ESTIMATORS = {
     "ranks": SobolRanks,
     "pick_freeze": Saltelli,
     "iscv_ranks": SobolISCV,
+    # Ablations of IS-CV (same budget as iscv_ranks):
+    # CV only: sample from f_X, keep the learned control variates.
+    "cv_ranks": SobolISCV,
+    # IS only: sample from the Gaussian approximation of g_opt, no CV.
+    "is_ranks": SobolISCV,
+}
+
+# Keyword arguments overriding the setup-level kwargs for a given estimator.
+SOBOL_ESTIMATOR_KWARGS = {
+    "cv_ranks": {"alphas": "f_X", "control_variates": True},
+    "is_ranks": {"alphas": "g_opt", "control_variates": False},
 }
 
 
@@ -29,6 +40,7 @@ class SobolExperiment(BaseExperiment):
                 raise ValueError(f"Unknown estimator: {estimator}")
 
             estimator_cls = SOBOL_ESTIMATORS[estimator]
+            kwargs = {**self.kwargs, **SOBOL_ESTIMATOR_KWARGS.get(estimator, {})}
             rows = []
             if estimator == "ranks":
                 for _ in tqdm(range(self.n_rep)):
@@ -36,7 +48,7 @@ class SobolExperiment(BaseExperiment):
                     Y = self.phi(X)
                     rows.append(
                         self._instantiate_estimator(
-                            estimator_cls, X=X, Y=Y, **self.kwargs
+                            estimator_cls, X=X, Y=Y, **kwargs
                         ).get_indices()
                     )
             else:
@@ -55,7 +67,7 @@ class SobolExperiment(BaseExperiment):
                 for _ in tqdm(range(self.n_rep)):
                     rows.append(
                         self._instantiate_estimator(
-                            estimator_cls, N=N, **self.kwargs
+                            estimator_cls, N=N, **kwargs
                         ).get_indices()
                     )
 

@@ -18,7 +18,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--test-case",
         default="cantilever_beam",
-        help="Test case name: cantilever_beam, sobol_g, exp_function, genz, fire_spread.",
+        help=(
+            "Test case name: cantilever_beam, cantilever_beam_corr, sobol_g, "
+            "exp_function, genz, fire_spread."
+        ),
     )
     parser.add_argument(
         "--target",
@@ -58,12 +61,30 @@ def parse_args() -> argparse.Namespace:
         help="Correlation parameter for fire_spread.",
     )
     parser.add_argument(
+        "--rho-lx-ly",
+        type=float,
+        default=None,
+        help="cantilever_beam_corr: correlation between w (l_X) and t (l_Y).",
+    )
+    parser.add_argument(
+        "--rho-L-lx",
+        type=float,
+        default=None,
+        help="cantilever_beam_corr: correlation between L and w (l_X).",
+    )
+    parser.add_argument(
+        "--rho-L-ly",
+        type=float,
+        default=None,
+        help="cantilever_beam_corr: correlation between L and t (l_Y).",
+    )
+    parser.add_argument(
         "--transform",
         choices=("auto", "none", "cantilever_lognormal_latent"),
         default="auto",
         help=(
             "Transformation used for Shapley MC. 'auto' applies the independent "
-            "Gaussian latent transformation for cantilever_beam only."
+            "Gaussian latent transformation for cantilever_beam(_corr) only."
         ),
     )
     parser.add_argument(
@@ -88,6 +109,15 @@ def print_result(name, results):
 
 def main() -> int:
     args = parse_args()
+    cantilever_rhos = {
+        key: value
+        for key, value in (
+            ("rho_lx_ly", args.rho_lx_ly),
+            ("rho_L_lx", args.rho_L_lx),
+            ("rho_L_ly", args.rho_L_ly),
+        )
+        if value is not None
+    }
     results = compute_reference_indices(
         test_case_name=args.test_case,
         target=args.target,
@@ -98,6 +128,7 @@ def main() -> int:
         a=parse_coefficients(args.a),
         rho=args.rho,
         transform=args.transform,
+        cantilever_rhos=cantilever_rhos or None,
     )
 
     if args.target in {"sobol_first", "all"}:

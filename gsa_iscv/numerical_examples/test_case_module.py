@@ -39,6 +39,14 @@ class TestCaseLoader:
             self.name = name
             if self.name == "cantilever_beam":
                 self.phi, self.input_distr = cantilever_beam()
+            elif self.name == "cantilever_beam_corr":
+                rhos = {
+                    "rho_lx_ly": kwargs.get("rho_lx_ly", -0.55),
+                    "rho_L_lx": kwargs.get("rho_L_lx", 0.45),
+                    "rho_L_ly": kwargs.get("rho_L_ly", 0.45),
+                }
+                self._case_metadata.update(rhos)
+                self.phi, self.input_distr = cantilever_beam(**rhos)
             elif self.name == "gaussian_linear":
                 self.phi, self.input_distr = gaussian_linear()
             elif "sobol_g" in self.name:

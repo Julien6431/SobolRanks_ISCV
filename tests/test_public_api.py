@@ -3,6 +3,19 @@ from importlib.resources import files
 import numpy as np
 import pytest
 
+from gsa_iscv.experiments.base import BaseExperiment
+from gsa_iscv.methods import (
+    MC,
+    MCkNN,
+    Method,
+    Saltelli,
+    ShapleyISCV,
+    SobolISCV,
+    SobolRanks,
+)
+from gsa_iscv.methods.base import BaseEstimator
+from gsa_iscv.multiple_expectations_algorithms.utils import get_indices
+from gsa_iscv.numerical_examples import TestCaseLoader as CaseLoader
 from gsa_iscv.numerical_examples.reference_indices import (
     REF_VALUES_DIR,
     cantilever_latent_mean_cov,
@@ -10,11 +23,6 @@ from gsa_iscv.numerical_examples.reference_indices import (
     transform_cantilever_latent,
     use_cantilever_latent_transform,
 )
-from gsa_iscv.experiments.base import BaseExperiment
-from gsa_iscv.methods import MCkNN, Method, Saltelli, ShapleyISCV, SobolISCV, SobolRanks
-from gsa_iscv.methods.base import BaseEstimator
-from gsa_iscv.multiple_expectations_algorithms.utils import get_indices
-from gsa_iscv.numerical_examples import TestCaseLoader as CaseLoader
 
 
 class DummyDistribution:
@@ -181,7 +189,8 @@ def test_mcknn_from_data_returns_fitted_estimator():
     assert estimator.dim == 2
 
 
-def test_experiment_instantiates_function_estimator_with_explicit_fit():
+def test_experiment_instantiates_function_estimator_with_explicit_fit(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     experiment = BaseExperiment([], N=8, n_rep=1, test_case=DummyCase())
     experiment.method = Method(kind="sobol_first")
 
@@ -190,7 +199,8 @@ def test_experiment_instantiates_function_estimator_with_explicit_fit():
     assert estimator._fitted
 
 
-def test_experiment_uses_from_data_when_supported():
+def test_experiment_uses_from_data_when_supported(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     experiment = BaseExperiment([], N=8, n_rep=1, test_case=DummyCase())
     experiment.method = Method(kind="sobol_first")
     X = np.zeros((4, 2))
@@ -201,3 +211,106 @@ def test_experiment_uses_from_data_when_supported():
     assert estimator._fitted
     assert estimator.X is X
     assert estimator.Y is Y
+
+
+def test_cantilever_beam_corr_has_requested_gaussian_copula():
+    test_case = CaseLoader(name="cantilever_beam_corr")
+    copula = test_case.get_input_distr().getCopula()
+    R = np.array(copula.getShapeMatrix())
+
+    assert test_case.dim == 6
+    assert R[3, 4] == pytest.approx(-0.55)
+    assert R[5, 3] == pytest.approx(0.45)
+    assert R[5, 4] == pytest.approx(0.45)
+    np.testing.assert_allclose(R[:3, 3:], 0.0)
+
+
+def test_cantilever_latent_mean_cov_with_correlation():
+    _, cov = cantilever_latent_mean_cov(-0.55, 0.45, 0.45)
+    std = np.sqrt(np.diag(cov))
+    corr = cov / np.outer(std, std)
+
+    assert corr[3, 4] == pytest.approx(-0.55)
+    assert corr[3, 5] == pytest.approx(0.45)
+    assert corr[4, 5] == pytest.approx(0.45)
+    assert use_cantilever_latent_transform("cantilever_beam_corr", "auto")
+
+
+def test_mcknn_standardisation_uses_given_marginal_moments():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(50, 2))
+    Y = X.sum(axis=1)
+
+    estimator = MCkNN.from_data(
+        Method(kind="shapley"),
+        100 * X + 3,
+        Y,
+        standardisation=True,
+        marginal_esps=np.array([3.0, 3.0]),
+        marginal_stds=np.array([100.0, 100.0]),
+    )
+
+    assert estimator._fitted
+    np.testing.assert_allclose(estimator.marginal_stds, [100.0, 100.0])
+
+
+def test_ablation_estimators_are_registered():
+    from gsa_iscv.experiments.shapley_experiment import (
+        SHAPLEY_ESTIMATOR_KWARGS,
+        SHAPLEY_ESTIMATORS,
+    )
+    from gsa_iscv.experiments.sobol_experiment import (
+        SOBOL_ESTIMATOR_KWARGS,
+        SOBOL_ESTIMATORS,
+    )
+
+    for name in ("cv_ranks", "is_ranks"):
+        assert SOBOL_ESTIMATORS[name] is SobolISCV
+    for name in ("cv_knn", "is_knn"):
+        assert SHAPLEY_ESTIMATORS[name] is ShapleyISCV
+    assert SHAPLEY_ESTIMATORS["mc_knn_std"] is MCkNN
+    assert SOBOL_ESTIMATOR_KWARGS["cv_ranks"]["alphas"] == "f_X"
+    assert SOBOL_ESTIMATOR_KWARGS["is_ranks"] == {
+        "alphas": "g_opt",
+        "control_variates": False,
+    }
+    assert SHAPLEY_ESTIMATOR_KWARGS["is_knn"]["control_variates"] is False
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"alphas": "f_X"}, {"alphas": "g_opt", "control_variates": False}],
+)
+def test_sobol_iscv_ablation_variants_run(kwargs):
+    test_case = CaseLoader.gaussian_linear()
+    estimator = SobolISCV(
+        test_case.get_phi(), test_case.get_input_distr(), N=200, **kwargs
+    )
+
+    indices = estimator.get_indices()
+    assert indices.shape == (test_case.dim,)
+    assert np.all(np.isfinite(indices))
+
+
+def test_learn_parameters_rejects_unknown_alpha_strategy():
+    from gsa_iscv.multiple_expectations_algorithms import learn_parameters
+
+    test_case = CaseLoader.gaussian_linear()
+    with pytest.raises(ValueError, match="Unknown alphas strategy"):
+        learn_parameters(
+            test_case.get_phi(),
+            test_case.get_input_distr(),
+            50,
+            "first_order",
+            alphas="bad",
+        )
+
+
+def test_plot_methods_cover_all_experiment_estimators():
+    from gsa_iscv.experiments.shapley_experiment import SHAPLEY_ESTIMATORS
+    from gsa_iscv.experiments.sobol_experiment import SOBOL_ESTIMATORS
+    from gsa_iscv.utils.plot_figures import METHODS
+
+    missing = (set(SHAPLEY_ESTIMATORS) | set(SOBOL_ESTIMATORS)) - set(METHODS)
+    assert not missing

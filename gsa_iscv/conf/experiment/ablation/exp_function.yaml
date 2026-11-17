@@ -1,0 +1,19 @@
+# @package _global_
+
+# Component ablation of IS-CV (first-order Sobol indices, equal budget):
+#   iscv_ranks: IS + CV (full method)
+#   cv_ranks:   CV only, sampling from g = f_X
+#   is_ranks:   IS only, Gaussian approximation of g_opt, no CV
+defaults:
+  - /experiment/sobol: base
+  - /test_case: exp_function
+
+setup:
+  estimators:
+    - ranks
+    - pick_freeze
+    - iscv_ranks
+    - cv_ranks
+    - is_ranks
+
+run: ${test_case.name}_sobol_ablation_${now:%Y-%m-%d}_${now:%H-%M-%S}

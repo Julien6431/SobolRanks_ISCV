@@ -1,0 +1,16 @@
+# @package _global_
+
+# Shapley effects of the cantilever beam where the MC kNN baseline is also run
+# on inputs standardised with the theoretical marginal moments (same
+# pre-processing as IS-CV).
+defaults:
+  - /experiment/shapley: base
+  - /test_case: cantilever_beam
+
+setup:
+  estimators:
+    - mc_knn
+    - mc_knn_std
+    - iscv_knn
+
+run: ${test_case.name}_shapley_knn_std_${now:%Y-%m-%d}_${now:%H-%M-%S}

@@ -1,0 +1,12 @@
+# @package _global_
+
+# Shapley effects of the cantilever beam with correlated inputs:
+# rho(l_X, l_Y) = -0.55, rho(L, l_X) = rho(L, l_Y) = 0.45.
+defaults:
+  - /experiment/shapley: base
+  - /test_case: cantilever_beam_corr
+
+setup:
+  estimators:
+    - mc_knn
+    - iscv_knn

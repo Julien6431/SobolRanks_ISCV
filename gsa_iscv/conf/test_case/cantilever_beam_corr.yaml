@@ -1,0 +1,6 @@
+_target_: gsa_iscv.numerical_examples.test_case_module.TestCaseLoader
+name: cantilever_beam_corr
+# Gaussian copula on (l_X, l_Y, L) = (w, t, L)
+rho_lx_ly: -0.55
+rho_L_lx: 0.45
+rho_L_ly: 0.45

@@ -72,8 +72,11 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
             rdn_ind = np.random.choice(range(nb_esp - 2), replace=False, size=10)
             g_mixture = [g_thetas[i] for i in rdn_ind] + g_thetas[-2:]
             alpha0 = (np.sqrt(weights) * hat_I)[np.append(rdn_ind, [-2, -1])]
-        elif alphas == "g_opt":
-            g_alpha_star = g_thetas[-2]
+        elif alphas in ("g_opt", "f_X"):
+            # "g_opt": Gaussian approximation of the optimal IS density for E[Y].
+            # "f_X": sample from the (possibly standardised) input distribution,
+            # i.e. no importance sampling (used for the CV-only ablation).
+            g_alpha_star = g_thetas[-2] if alphas == "g_opt" else new_input_distr
             return (
                 g_thetas,
                 g_alpha_star,
@@ -81,6 +84,11 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
                 new_input_distr,
                 marginal_esps,
                 marginal_stds,
+            )
+        else:
+            raise ValueError(
+                f"Unknown alphas strategy '{alphas}'. Expected None, an array, "
+                "'g_esp_var', 'random_submix', 'g_opt' or 'f_X'."
             )
 
         alpha0 = alpha0 / np.sum(alpha0)
@@ -123,6 +131,20 @@ def closed_csobol_ISCV_ranks(
         Y_final = np.array(func(X_final)).flatten()
 
     indices = get_indices(X_final_np, subsets=subsets)
+
+    if not kwargs.get("control_variates", True):
+        # IS-only ablation: plain (self-paired) importance-sampling estimator,
+        # without control variates.
+        W = compute_weights(
+            X_final_np,
+            Y_final,
+            input_distr,
+            g_alpha_star,
+            subsets=subsets,
+        )
+        extend_YfX = get_extend(indices, W)
+        hat_I_final = np.mean(extend_YfX, axis=0)
+        return hat_I_final, np.zeros_like(hat_I_final)
 
     W, Wc = compute_weights(
         X_final_np,

@@ -13,7 +13,24 @@ def gaussian_linear(dim=3):
     return ot_sobol_g, input_distr
 
 
-def cantilever_beam():
+CANTILEVER_W, CANTILEVER_T, CANTILEVER_L = 3, 4, 5
+
+
+def cantilever_beam_correlation(rho_lx_ly=0.0, rho_L_lx=0.0, rho_L_ly=0.0):
+    """Correlation matrix of the cantilever beam inputs (FX, FY, E, w, t, L).
+
+    The cross-section dimensions l_X = w and l_Y = t and the length L are
+    correlated through a Gaussian copula. Since these three marginals are
+    Gaussian, the matrix is also their Pearson correlation matrix.
+    """
+    R = ot.CorrelationMatrix(6)
+    R[CANTILEVER_W, CANTILEVER_T] = rho_lx_ly
+    R[CANTILEVER_L, CANTILEVER_W] = rho_L_lx
+    R[CANTILEVER_L, CANTILEVER_T] = rho_L_ly
+    return R
+
+
+def cantilever_beam(rho_lx_ly=0.0, rho_L_lx=0.0, rho_L_ly=0.0):
     dim = 6
 
     def fleche(x):
@@ -33,9 +50,17 @@ def cantilever_beam():
     distr_w = ot.Normal(0.062, 0.1 * 0.062)
     distr_t = ot.Normal(0.0987, 0.1 * 0.0987)
     distr_L = ot.Normal(4.29, 0.1 * 4.29)
-    input_distr = ot.ComposedDistribution(
-        [distr_FX, distr_FY, distr_E, distr_w, distr_t, distr_L]
-    )
+    marginals = [distr_FX, distr_FY, distr_E, distr_w, distr_t, distr_L]
+    if rho_lx_ly == 0 and rho_L_lx == 0 and rho_L_ly == 0:
+        input_distr = ot.ComposedDistribution(marginals)
+    else:
+        R = cantilever_beam_correlation(rho_lx_ly, rho_L_lx, rho_L_ly)
+        if not R.isPositiveDefinite():
+            raise ValueError(
+                "Cantilever beam correlation matrix is not positive definite: "
+                f"rho_lx_ly={rho_lx_ly}, rho_L_lx={rho_L_lx}, rho_L_ly={rho_L_ly}"
+            )
+        input_distr = ot.ComposedDistribution(marginals, ot.NormalCopula(R))
 
     return ot_fleche, input_distr
 

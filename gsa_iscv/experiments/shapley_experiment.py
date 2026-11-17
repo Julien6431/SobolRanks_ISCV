@@ -11,32 +11,26 @@ log = get_pylogger(__name__)
 SHAPLEY_ESTIMATORS = {
     "mc": MC,
     "mc_knn": MCkNN,
+    # MC kNN on inputs standardised with the theoretical marginal moments,
+    # i.e. the same pre-processing as the IS-CV estimator.
+    "mc_knn_std": MCkNN,
     "iscv_knn": ShapleyISCV,
+    # Ablations of IS-CV (same budget as iscv_knn):
+    # CV only: sample from f_X, keep the learned control variates.
+    "cv_knn": ShapleyISCV,
+    # IS only: sample from the Gaussian approximation of g_opt, no CV.
+    "is_knn": ShapleyISCV,
+}
+
+# Keyword arguments overriding the setup-level kwargs for a given estimator.
+SHAPLEY_ESTIMATOR_KWARGS = {
+    "cv_knn": {"alphas": "f_X", "control_variates": True},
+    "is_knn": {"alphas": "g_opt", "control_variates": False},
 }
 
 
 class ShapleyExperiment(BaseExperiment):
     figure_xlabel_template = "$Sh_{{{i}}}$"
-
-    figure_methods = {
-        "ref_values": {
-            "label": "Reference value",
-            "color": "red",
-            "is_reference": True,
-        },
-        "mc": {
-            "label": "MC",
-            "color": "#FFFF00",
-        },
-        "mc_knn": {
-            "label": "MC kNN",
-            "color": "#00FF00",
-        },
-        "iscv_knn": {
-            "label": "IS-CV kNN",
-            "color": "#FF00FF",
-        },
-    }
 
     def __init__(self, estimators, N, n_rep, test_case, method=None, **kwargs):
         super().__init__(estimators, N, n_rep, test_case, **kwargs)
@@ -53,12 +47,21 @@ class ShapleyExperiment(BaseExperiment):
                 raise ValueError(f"Unknown estimator: {estimator}")
 
             estimator_cls = SHAPLEY_ESTIMATORS[estimator]
+            kwargs = {**self.kwargs, **SHAPLEY_ESTIMATOR_KWARGS.get(estimator, {})}
+            if estimator == "mc_knn_std":
+                kwargs.update(
+                    standardisation=True,
+                    marginal_esps=np.array(self.input_distr.getMean()),
+                    marginal_stds=np.sqrt(
+                        np.diag(np.array(self.input_distr.getCovariance()))
+                    ),
+                )
             for n in tqdm(range(self.n_rep)):
-                if estimator == "mc_knn":
+                if estimator in ("mc_knn", "mc_knn_std"):
                     X = np.array(self.input_distr.getSample(2 * self.N))
                     Y = np.array(self.phi(X)).flatten()
                     data[n] = self._instantiate_estimator(
-                        estimator_cls, X=X, Y=Y, **self.kwargs
+                        estimator_cls, X=X, Y=Y, **kwargs
                     ).get_indices()
                 elif estimator == "mc":
                     Nv = self.N // 2
@@ -69,11 +72,11 @@ class ShapleyExperiment(BaseExperiment):
                             f"computed Nu={Nu_pf}. Increase N or disable estimator 'mc'."
                         )
                     data[n] = self._instantiate_estimator(
-                        estimator_cls, N=Nv, Nu=Nu_pf, **self.kwargs
+                        estimator_cls, N=Nv, Nu=Nu_pf, **kwargs
                     ).get_indices()
                 else:
                     data[n] = self._instantiate_estimator(
-                        estimator_cls, N=self.N, **self.kwargs
+                        estimator_cls, N=self.N, **kwargs
                     ).get_indices()
 
             log.info(f"Estimator {estimator} successfully done!")
