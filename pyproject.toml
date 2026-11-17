@@ -32,12 +32,12 @@ include-package-data = true
 include = ["gsa_iscv*"]
 
 [tool.setuptools.package-data]
-gsa_iscv = ["conf/*.yaml", "conf/**/*.yaml"]
+gsa_iscv = ["conf/*.yaml", "conf/**/*.yaml", "utils/fonts/*.otf", "utils/fonts/*.md"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
 
-[tool.ruff]
+[tool.ruff.lint]
 ignore = ["E731"]
 
 [tool.pytest.ini_options]

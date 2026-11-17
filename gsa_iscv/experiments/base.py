@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 
 from ..utils.plot_figures import plot_boxplots
@@ -58,50 +59,36 @@ class BaseExperiment:
         self.fig_dir = Path("figures")
         self.fig_dir.mkdir(parents=True, exist_ok=True)
 
-        ref_file = self.pred_dir / "ref_values.npy"
-        ref_values = None
-        if ref_file.exists():
-            ref_values = np.load(ref_file)
-
         dim = self.test_case.dim
         first_order_data = {}
         total_order_data = {}
 
         for estimator in self.estimators:
-            data = np.load(f"{self.pred_dir}/{estimator}.npy")
-            n_cols = data.shape[1]
-
-            if n_cols == dim:
-                first_order_data[estimator] = data
-            elif n_cols == 2 * dim:
+            data = np.load(self.pred_dir / f"{estimator}.npy")
+            if data.shape[1] == 2 * dim:
                 first_order_data[estimator] = data[:, :dim]
                 total_order_data[estimator] = data[:, dim:]
             else:
                 first_order_data[estimator] = data
 
-        if ref_values is not None:
-            first_order_data["ref_values"] = ref_values
+        ref_file = self.pred_dir / "ref_values.npy"
+        if ref_file.exists():
+            first_order_data["ref_values"] = np.load(ref_file)
 
-        if len(first_order_data) > 0:
-            fig, _ = plot_boxplots(
-                first_order_data,
-                methods=self.figure_methods,
-                xlabel_template=self.figure_xlabel_template,
-            )
-            fig.savefig(
-                f"{self.fig_dir}/{self.test_case.name}_first_order.pdf",
-                bbox_inches="tight",
-                dpi=700,
-            )
+        self._save_boxplots(
+            first_order_data, self.figure_xlabel_template, "first_order"
+        )
+        self._save_boxplots(total_order_data, "$S_{{{i}}}^T$", "total_order")
 
-        if len(total_order_data) > 0:
-            fig, _ = plot_boxplots(
-                total_order_data,
-                methods=self.figure_methods,
-                xlabel_template=self.figure_xlabel_template,
-            )
-            fig.savefig(
-                f"{self.fig_dir}/{self.test_case.name}_total_order.pdf",
-                bbox_inches="tight",
-                dpi=700,
-            )
+    def _save_boxplots(self, data, xlabel_template, suffix):
+        if not data:
+            return
+        fig, _ = plot_boxplots(
+            data, methods=self.figure_methods, xlabel_template=xlabel_template
+        )
+        fig.savefig(
+            self.fig_dir / f"{self.test_case.name}_{suffix}.pdf",
+            bbox_inches="tight",
+            dpi=700,
+        )
+        plt.close(fig)
