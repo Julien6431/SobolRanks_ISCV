@@ -72,6 +72,52 @@ Run only the IS-CV Shapley estimator:
 uv run -m gsa_iscv.main experiment=shapley/cantilever_beam 'setup.estimators=[iscv_knn]'
 ```
 
+### Correlated Cantilever Beam (Shapley)
+
+Test case `cantilever_beam_corr`: the cross-section dimensions `l_X = w`,
+`l_Y = t` and the length `L` are linked by a Gaussian copula with
+`rho(l_X, l_Y) = -0.55` and `rho(L, l_X) = rho(L, l_Y) = 0.45`.
+The experiment compares MC kNN and IS-CV kNN:
+
+```bash
+uv run -m gsa_iscv.main experiment=shapley/cantilever_beam_corr
+```
+
+The correlations can be overridden, e.g. `test_case.rho_lx_ly=-0.3`.
+Reference Shapley effects (MC on the exact Gaussian latent space):
+
+```bash
+uv run python scripts/compute_reference_indices.py --test-case cantilever_beam_corr --target shapley --N 1000000
+```
+
+### Standardised MC kNN (Shapley)
+
+`mc_knn_std` is the MC kNN baseline run on inputs standardised with the
+theoretical marginal means and standard deviations, i.e. the same
+pre-processing as IS-CV:
+
+```bash
+uv run -m gsa_iscv.main experiment=shapley/cantilever_beam_knn_std
+```
+
+### IS-CV Component Ablation
+
+At equal budget (`2N` evaluations), two ablations of IS-CV are available:
+
+| Sobol estimator | Shapley estimator | Sampling density | Control variates |
+|---|---|---|---|
+| `iscv_ranks` | `iscv_knn` | `setup.alphas` strategy | yes |
+| `cv_ranks` | `cv_knn` | `f_X` (`alphas=f_X`) | yes |
+| `is_ranks` | `is_knn` | Gaussian approx. of `g_opt` (`alphas=g_opt`) | no |
+
+The ablation configs run them next to the baselines on the three Sobol cases:
+
+```bash
+uv run -m gsa_iscv.main experiment=ablation/cantilever_beam
+uv run -m gsa_iscv.main experiment=ablation/exp_function
+uv run -m gsa_iscv.main experiment=ablation/sobol_g
+```
+
 ### Quick Diagnostic Runs
 
 Use smaller values of `N` and `n_rep` for fast checks:
@@ -89,6 +135,7 @@ uv run -m gsa_iscv.main experiment=shapley/cantilever_beam 'setup.estimators=[is
 Available test-case configs are under `gsa_iscv/conf/test_case/`:
 
 - `cantilever_beam`
+- `cantilever_beam_corr`
 - `sobol_g`
 - `exp_function`
 - `genz`
@@ -159,6 +206,7 @@ Current strategies include:
 - `null`: use all control densities and optimize all mixture weights.
 - `g_esp_var`: use only the densities associated with `E[Y]` and `E[Y^2]`, then optimize their weights.
 - `g_opt`: use only the Gaussian approximation of the optimal density for `E[Y]`, with no alpha optimization.
+- `f_X`: sample from the input distribution itself (no importance sampling; CV-only ablation).
 - `random_submix`: experimental random subset of control densities plus `E[Y]` and `E[Y^2]`.
 
 Current defaults:
@@ -187,6 +235,30 @@ Typical contents:
 - `predictions/*.npy`: raw repeated estimator outputs
 - `metrics/*.csv`: empirical mean and standard deviation
 - `figures/*.pdf`: boxplots
+
+Figures use the bundled Fontin Sans fonts for tick labels, mathematical labels,
+titles, and legends. To restyle all saved experiment and notebook PDFs from their
+existing predictions (without rerunning estimators):
+
+```bash
+uv run python scripts/figures/restyle_log_figures.py
+```
+
+Add `--preview-dir logs/figure_previews` to also export PNG previews.
+Multi-panel `*_combined.pdf` figures are skipped by this script.
+
+The article's global Sobol comparison figures (first-order-only run versus
+joint first/total run, one PDF per model in `logs/global_figures/`) are
+regenerated with:
+
+```bash
+uv run python scripts/figures/generate_global_sobol_comparisons.py [--model sobol_g]
+```
+
+The run pairs are listed in `RUN_PAIRS` inside the script. Ghostscript
+(`rungs`, used for tight cropping) and `pdffonts` (poppler, used for the
+embedded-font checks) must be on the `PATH`. Shared drawing helpers live in
+`scripts/figures/article_style.py`.
 
 ## Core API Example
 
@@ -237,7 +309,9 @@ gsa_iscv/experiments/                    experiment orchestration
 gsa_iscv/methods/                        estimator classes
 gsa_iscv/multiple_expectations_algorithms/ IS-CV algorithms
 gsa_iscv/numerical_examples/             test cases
-gsa_iscv/utils/                          plotting utilities
+gsa_iscv/utils/                          plotting utilities and figure style
+scripts/compute_reference_indices.py     reference Sobol/Shapley indices
+scripts/figures/                         article figure generation
 tests/                                   public API and regression tests
 ```
 

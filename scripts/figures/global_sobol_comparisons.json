@@ -1,0 +1,71 @@
+{
+  "figures": [
+    {
+      "model": "cantilever_beam",
+      "first_only_run": "cantilever_beam_sobol_2026-10-08_07-34-48",
+      "joint_run": "cantilever_beam_sobol_2026-10-07_07-25-33",
+      "dimensions": 6,
+      "observations": {
+        "first_only": 1794,
+        "joint": 2400
+      },
+      "font_sizes_pt": {
+        "ylabel": 20.0,
+        "xticks": 24.0,
+        "yticks": 17.333333333333332,
+        "legend": 21.6
+      },
+      "canvas_size_inches": [
+        16,
+        6.3
+      ],
+      "pdf": "logs\\global_figures\\cantilever_beam_sobol_comparison.pdf",
+      "sha256": "aa69578f843ad9fc1e3d72214dec445707841c0372ef6af0c10971d6a6838968"
+    },
+    {
+      "model": "exp_function",
+      "first_only_run": "exp_function_sobol_2026-10-08_07-37-36",
+      "joint_run": "exp_function_sobol_2026-10-07_07-54-59",
+      "dimensions": 10,
+      "observations": {
+        "first_only": 3000,
+        "joint": 4000
+      },
+      "font_sizes_pt": {
+        "ylabel": 20.0,
+        "xticks": 24.0,
+        "yticks": 17.333333333333332,
+        "legend": 21.6
+      },
+      "canvas_size_inches": [
+        16,
+        6.5
+      ],
+      "pdf": "logs\\global_figures\\exp_function_sobol_comparison.pdf",
+      "sha256": "de590fa840726b248cb9acaa175d7b8a7e94fa545344cc50c3eddd5bca64d90c"
+    },
+    {
+      "model": "sobol_g",
+      "first_only_run": "sobol_g_sobol_2026-10-08_12-24-37",
+      "joint_run": "sobol_g_sobol_2026-10-08_12-28-13",
+      "dimensions": 6,
+      "observations": {
+        "first_only": 1800,
+        "joint": 2400
+      },
+      "font_sizes_pt": {
+        "ylabel": 20.0,
+        "xticks": 24.0,
+        "yticks": 17.333333333333332,
+        "legend": 21.6
+      },
+      "canvas_size_inches": [
+        16,
+        6.3
+      ],
+      "pdf": "logs\\global_figures\\sobol_g_sobol_comparison.pdf",
+      "sha256": "1ea37c55ff8350e339eaa0d1c9f5862b3e699e327184d4274f0671305a5746f5"
+    }
+  ],
+  "existing_files_verified_unchanged": 265
+}

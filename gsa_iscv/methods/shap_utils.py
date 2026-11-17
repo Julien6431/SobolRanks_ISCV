@@ -1,4 +1,6 @@
 import numpy as np
+import openturns as ot
+from scipy.special import ndtr
 from sklearn.neighbors import NearestNeighbors
 
 
@@ -17,40 +19,63 @@ def csobol_PF_gd(u, X, Y, Nu=None):
     return np.mean(PF)
 
 
-def csobol_PF(u, phi, input_distr, Nu):
+def gaussian_copula_correlation(input_distr):
+    """Correlation matrix of the Gaussian copula of ``input_distr``.
+
+    Independent copulas give the identity. Other copula families are not
+    supported by the conditional sampler below.
+    """
     dim = input_distr.getDimension()
-    com_u = np.delete(np.arange(dim), u)
-
-    mean_f = np.array(input_distr.getMean())
-    cov_f = np.array(input_distr.getCovariance())
-
-    cov_matrix_P_pi_j = cov_f[np.ix_(u, u)]
-    inv_cov_matrix_P_pi_j = np.linalg.inv(cov_matrix_P_pi_j)
-    cov_matrix_com_P_pi_j = cov_f[np.ix_(com_u, com_u)]
-    cross_cov_matrix = cov_f[np.ix_(com_u, u)]
-
-    sample_No = np.random.multivariate_normal(
-        mean_f[list(u)], cov_matrix_P_pi_j, size=Nu
-    )
-    cond_cov_matrix = (
-        cov_matrix_com_P_pi_j
-        - cross_cov_matrix @ inv_cov_matrix_P_pi_j @ cross_cov_matrix.T
+    copula = input_distr.getCopula()
+    if copula.hasIndependentCopula():
+        return np.eye(dim)
+    if copula.getImplementation().getClassName() == "NormalCopula":
+        return np.array(copula.getShapeMatrix())
+    raise NotImplementedError(
+        "Conditional sampling requires an independent or Gaussian copula, got "
+        f"{copula.getImplementation().getClassName()}."
     )
 
-    Y_lh = np.zeros((Nu, 2))
 
-    for n in range(Nu):
-        cond_mean = mean_f[com_u] + cross_cov_matrix @ inv_cov_matrix_P_pi_j @ (
-            sample_No[n] - mean_f[list(u)]
-        )
-        sample_Ni = np.random.multivariate_normal(cond_mean, cond_cov_matrix, size=2)
+def _gaussian_to_inputs(Z, input_distr):
+    """Map latent N(0, R) coordinates to the inputs: X_i = F_i^{-1}(Phi(Z_i))."""
+    X = np.empty_like(Z)
+    for i in range(Z.shape[1]):
+        marginal = input_distr.getMarginal(i)
+        probabilities = ot.Point(ndtr(Z[:, i]))
+        X[:, i] = np.array(marginal.computeQuantile(probabilities)).ravel()
+    return X
 
-        for h in range(2):
-            new_input = np.zeros(dim)
-            new_input[list(u)] = sample_No[n]
-            new_input[list(com_u)] = sample_Ni[h]
 
-            Y_lh[n, h] = phi(new_input)[0]
+def csobol_PF(u, phi, input_distr, Nu):
+    """Pick-freeze estimate of E[E[Y | X_u]^2] with exact conditional sampling.
 
-    PF = np.prod(Y_lh, axis=1)
-    return np.mean(PF)
+    The inputs are written as X_i = F_i^{-1}(Phi(Z_i)) with Z ~ N(0, R), R the
+    correlation of the Gaussian copula. Conditioning on X_u is conditioning on
+    Z_u, so X_{-u} | X_u is drawn exactly from the Gaussian conditional of
+    Z_{-u} | Z_u, whatever the marginal distributions.
+    """
+    u = list(u)
+    dim = input_distr.getDimension()
+    com_u = [i for i in range(dim) if i not in u]
+    R = gaussian_copula_correlation(input_distr)
+
+    R_uu = R[np.ix_(u, u)]
+    R_cu = R[np.ix_(com_u, u)]
+    R_cc = R[np.ix_(com_u, com_u)]
+    regression = R_cu @ np.linalg.inv(R_uu)
+    cond_cov = R_cc - regression @ R_cu.T
+
+    Z_u = np.random.multivariate_normal(np.zeros(len(u)), R_uu, size=Nu)
+    cond_mean = Z_u @ regression.T
+    noise = np.random.multivariate_normal(
+        np.zeros(len(com_u)), cond_cov, size=(Nu, 2)
+    )
+
+    Z = np.empty((Nu, 2, dim))
+    Z[:, :, u] = Z_u[:, None, :]
+    Z[:, :, com_u] = cond_mean[:, None, :] + noise
+
+    X = _gaussian_to_inputs(Z.reshape(-1, dim), input_distr)
+    Y = np.array(phi(X)).reshape(Nu, 2)
+    return np.mean(np.prod(Y, axis=1))

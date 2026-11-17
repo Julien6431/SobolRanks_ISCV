@@ -307,6 +307,21 @@ def test_learn_parameters_rejects_unknown_alpha_strategy():
         )
 
 
+def test_sobol_g_gaussian_indices_are_consistent():
+    from gsa_iscv.numerical_examples.reference_indices import sobol_g_gaussian_indices
+
+    a = [0.0, 1.0, 4.5]
+    first = sobol_g_gaussian_indices(a, "first")
+    total = sobol_g_gaussian_indices(a, "total")
+    shapley = sobol_g_gaussian_indices(a, "shapley")
+
+    assert np.sum(first) < 1
+    assert np.all(first <= shapley) and np.all(shapley <= total)
+    assert np.sum(shapley) == pytest.approx(1.0)
+    with pytest.raises(ValueError, match="Unknown index kind"):
+        sobol_g_gaussian_indices(a, "bad")
+
+
 def test_plot_methods_cover_all_experiment_estimators():
     from gsa_iscv.experiments.shapley_experiment import SHAPLEY_ESTIMATORS
     from gsa_iscv.experiments.sobol_experiment import SOBOL_ESTIMATORS
@@ -314,3 +329,33 @@ def test_plot_methods_cover_all_experiment_estimators():
 
     missing = (set(SHAPLEY_ESTIMATORS) | set(SOBOL_ESTIMATORS)) - set(METHODS)
     assert not missing
+
+
+def test_gaussian_copula_correlation_supports_independent_and_normal_copulas():
+    import openturns as ot
+
+    from gsa_iscv.methods.shap_utils import gaussian_copula_correlation
+
+    independent = CaseLoader(name="cantilever_beam").get_input_distr()
+    correlated = CaseLoader(name="cantilever_beam_corr").get_input_distr()
+
+    np.testing.assert_allclose(gaussian_copula_correlation(independent), np.eye(6))
+    assert gaussian_copula_correlation(correlated)[3, 4] == pytest.approx(-0.55)
+    with pytest.raises(NotImplementedError, match="Gaussian copula"):
+        gaussian_copula_correlation(ot.ComposedDistribution([ot.Uniform()] * 2, ot.ClaytonCopula(2.0)))
+
+
+@pytest.mark.slow
+def test_mc_shapley_on_additive_model_with_lognormal_input():
+    import openturns as ot
+
+    np.random.seed(0)
+    ot.RandomGenerator.SetSeed(0)
+    # Var(X1) = 1 and Var(2 X2) = 4 with independent inputs: Sh = (0.2, 0.8).
+    mu, sigma, _ = ot.LogNormalMuSigma(1.0, 1.0).evaluate()
+    input_distr = ot.ComposedDistribution([ot.LogNormal(mu, sigma), ot.Normal()])
+    phi = ot.SymbolicFunction(["x1", "x2"], ["x1 + 2 * x2"])
+
+    shapley = MC(phi, input_distr, 20000, Nu=5000).get_indices()
+
+    np.testing.assert_allclose(shapley, [0.2, 0.8], atol=0.05)

@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 
 import numpy as np
@@ -42,6 +43,37 @@ def make_test_case(
     elif name == "cantilever_beam_corr" and cantilever_rhos is not None:
         kwargs.update(cantilever_rhos)
     return TestCaseLoader(name=name, **kwargs)
+
+
+def sobol_g_gaussian_indices(coefficients, kind):
+    """Analytical indices of the Sobol-G function with i.i.d. N(0, 1) inputs.
+
+    ``kind`` is ``"first"``, ``"total"`` or ``"shapley"``.
+    """
+    a = np.asarray(coefficients, dtype=float)
+    mean = (
+        4 * math.sqrt(2 / math.pi) * math.exp(-1 / 8)
+        + 2 * math.erf(1 / (2 * math.sqrt(2)))
+    )
+    ratios = (20 - mean**2) / (mean + a) ** 2
+    variance = np.prod(1 + ratios) - 1
+    if kind == "first":
+        return ratios / variance
+    if kind == "total":
+        return np.array([
+            ratio * np.prod(np.delete(1 + ratios, i)) / variance
+            for i, ratio in enumerate(ratios)
+        ])
+    if kind == "shapley":
+        return np.array([
+            sum(
+                np.prod([ratios[j] for j in range(len(a)) if mask & (1 << j)])
+                / mask.bit_count()
+                for mask in range(1, 1 << len(a)) if mask & (1 << i)
+            ) / variance
+            for i in range(len(a))
+        ])
+    raise ValueError(f"Unknown index kind: {kind}")
 
 
 def cantilever_latent_mean_cov(rho_lx_ly=0.0, rho_L_lx=0.0, rho_L_ly=0.0):
@@ -170,7 +202,7 @@ def compute_reference_indices(
         test_case_name, dim=dim, a=a, rho=rho, cantilever_rhos=cantilever_rhos
     )
     case_rhos = (
-        {k: test_case._case_metadata[k] for k in ("rho_lx_ly", "rho_L_lx", "rho_L_ly")}
+        {k: test_case.metadata[k] for k in ("rho_lx_ly", "rho_L_lx", "rho_L_ly")}
         if test_case_name == "cantilever_beam_corr"
         else None
     )

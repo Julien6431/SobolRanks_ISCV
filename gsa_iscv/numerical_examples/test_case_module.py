@@ -1,9 +1,7 @@
 from datetime import UTC, datetime
-from pathlib import Path
 
 import numpy as np
 
-from ..methods import Method, Saltelli, SobolRanks
 from .ot_helpers import make_ot_pf_functions
 from .test_cases_examples import (
     cantilever_beam,
@@ -23,12 +21,6 @@ class TestCaseLoader:
         input_distr=None,
         **kwargs,
     ):
-        self._reference_values = None
-        self._reference_method = None
-        self._reference_N = None
-        self.default_ref_N = None
-        self.default_ref_method = None
-        self._reference_metadata = {}
         self._case_metadata = {}
 
         if phi is not None and input_distr is not None:
@@ -102,97 +94,10 @@ class TestCaseLoader:
             input_distr=input_distr,
         )
 
-    def _ref_values_path(self, N):
-        base = Path(__file__).resolve()
-        return base.parent / "ref_values" / f"{self.name}_sobol_{N}.npz"
-
-    def compute_reference_values(self, N, method, compute_exp=True, save=True):
-        if method == "ranks":
-            X = self.input_distr.getSample(N)
-            Y = self.phi(X)
-            method_obj = Method(kind="sobol_first")
-            self._reference_values = SobolRanks.from_data(
-                method_obj, X, Y
-            ).get_indices()
-            if compute_exp:
-                self.expectations = []
-                Ynp = np.array(Y)
-                Xnp = np.array(X)
-                indices = np.argsort(Xnp, axis=0)
-                for i in range(self.dim):
-                    Yi = Ynp[indices[:, i]]
-                    self.expectations.append(np.mean(Yi[:-1] * Yi[1:]))
-                self.expectations.append(np.mean(Ynp))
-                self.expectations.append(np.mean(Ynp**2))
-        elif method == "PF":
-            method_obj = Method(kind="sobol_first")
-            self._reference_values = Saltelli(
-                self.phi, self.input_distr, N, method=method_obj
-            ).get_indices()
-        else:
-            raise ValueError(f"Unknown reference method: {method}")
-
-        self._reference_N = N
-        self._reference_method = method
-        self._reference_metadata = self._case_metadata.copy()
-        if save:
-            path = self._ref_values_path(N)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            np.savez_compressed(
-                path,
-                values=self._reference_values,
-                N=N,
-                method=method,
-                test_case=self.name,
-                **self._case_metadata,
-            )
-
-    def load_reference_values(self, N=None, method=None):
-        if N is None and self.default_ref_N is None:
-            raise ValueError("N must be provided when no default reference N is set")
-        if method is None and self.default_ref_method is None:
-            raise ValueError(
-                "method must be provided when no default reference method is set"
-            )
-        N = N if N is not None else self.default_ref_N
-        method = method if method is not None else self.default_ref_method
-        path = self._ref_values_path(N)
-        if path.exists():
-            data = np.load(path)
-            self._reference_values = data["values"]
-            self._reference_N = int(data["N"])
-            self._reference_method = str(data["method"])
-            self._reference_metadata = {
-                key: data[key].tolist() if hasattr(data[key], "tolist") else data[key]
-                for key in data.files
-                if key not in ("values", "N", "method", "test_case")
-            }
-            return self._reference_values
-        return None
-
-    def get_Sobol_refValues(self, N=None, method=None, compute_exp=False):
-        if N is None and self.default_ref_N is None:
-            raise ValueError("N must be provided when no default reference N is set")
-        if method is None and self.default_ref_method is None:
-            raise ValueError(
-                "method must be provided when no default reference method is set"
-            )
-        N = N if N is not None else self.default_ref_N
-        method = method if method is not None else self.default_ref_method
-        if (
-            self._reference_values is None
-            or self._reference_N != N
-            or self._reference_method != method
-        ):
-            loaded = self.load_reference_values(N=N, method=method)
-            if loaded is None:
-                self.compute_reference_values(
-                    N=N, method=method, compute_exp=compute_exp
-                )
-        return self._reference_values
-
-    def get_reference_metadata(self):
-        return self._reference_metadata.copy()
+    @property
+    def metadata(self):
+        """Parameters of the built-in case (dimension, coefficients, correlations)."""
+        return self._case_metadata.copy()
 
     def get_phi(self):
         return self.phi
