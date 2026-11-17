@@ -1,9 +1,12 @@
 # @package _global_
 
-# Component ablation of IS-CV (first-order Sobol indices, equal budget):
-#   iscv_ranks: IS + CV (full method)
-#   cv_ranks:   CV only, sampling from g = f_X
-#   is_ranks:   IS only, Gaussian approximation of g_opt, no CV
+# Component ablation of IS-CV, first-order Sobol indices. Only the new
+# estimators are run, with the parameters of the existing run exp_function_sobol_2026-10-08_07-37-36
+# (N=10000, n_rep=100, seed=42): their predictions are merged with the saved
+# ranks / pick_freeze / iscv_ranks predictions of that run for the figure:
+#   uv run python scripts/figures/generate_run_figures.py logs/<this run> #       --merge logs/exp_function_sobol_2026-10-08_07-37-36
+#   cv_ranks: CV only, sampling from g = f_X
+#   is_ranks: IS only, Gaussian approximation of g_opt, no CV
 defaults:
   - /experiment/sobol: base
   - /test_case: exp_function
@@ -11,10 +14,9 @@ defaults:
 setup:
   # Reference indices drawn on the figures (file in numerical_examples/ref_values).
   reference_file: exp_function_sobol_first_theoretical_dim10.npz
+  # Same alpha strategy as the existing run (cv_ranks / is_ranks override it).
+  alphas: null
   estimators:
-    - ranks
-    - pick_freeze
-    - iscv_ranks
     - cv_ranks
     - is_ranks
 

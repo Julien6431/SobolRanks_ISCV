@@ -6,6 +6,8 @@ redraw them (after a style change, or to add a reference line):
     uv run python scripts/figures/generate_run_figures.py logs/<run> [...]
     uv run python scripts/figures/generate_run_figures.py logs/<run> \\
         --reference gsa_iscv/numerical_examples/ref_values/<file>.npz
+    uv run python scripts/figures/generate_run_figures.py logs/<new run> \
+        --merge logs/<existing run>
     uv run python scripts/figures/generate_run_figures.py --all
 
 Reference values come from ``--reference`` (an .npz written by
@@ -124,12 +126,22 @@ def run_references(run, test_case, kind, dim, reference_path=None):
     return None, None
 
 
-def run_panels(run, reference_path=None):
-    """Return ``(test-case name, panels)`` of a run directory."""
+def run_panels(run, reference_path=None, merge=()):
+    """Return ``(test-case name, panels)`` of a run directory.
+
+    Predictions of the ``merge`` runs are added for the estimators the run
+    does not have, so that new estimators can be compared with saved ones.
+    """
     setup, test_case, kind = load_setup(run)
     data = load_predictions(run, setup)
     if not data:
         raise ValueError(f"No predictions found in {run}")
+    for other in merge:
+        other_setup, other_case, other_kind = load_setup(other)
+        if (other_case.name, other_kind) != (test_case.name, kind):
+            raise ValueError(f"{other} is not the same experiment as {run}")
+        for estimator, values in load_predictions(other, other_setup).items():
+            data.setdefault(estimator, values)
     dims = {values.shape[1] for values in data.values()}
     if len(dims) != 1:
         raise ValueError(f"Inconsistent prediction dimensions in {run}")
@@ -161,11 +173,14 @@ def main():
     parser.add_argument("runs", nargs="*", type=Path, help="Run directories")
     parser.add_argument("--all", action="store_true", help=f"All runs in {LOGS_DIR}")
     parser.add_argument("--reference", type=Path, help="Reference-value .npz file")
+    parser.add_argument("--merge", type=Path, action="append", default=[],
+                        help="Run whose predictions are added for the missing "
+                             "estimators (repeatable)")
     parser.add_argument("--notebooks", action="store_true",
                         help="Also redraw notebooks/Figures from notebooks/data")
     args = parser.parse_args()
-    if args.reference is not None and (args.all or len(args.runs) != 1):
-        parser.error("--reference applies to a single run")
+    if (args.reference or args.merge) and (args.all or len(args.runs) != 1):
+        parser.error("--reference and --merge apply to a single run")
 
     runs = list(args.runs)
     if args.all:
@@ -177,7 +192,7 @@ def main():
     # Draw and check every figure before writing any of them.
     pending = []
     for run in runs:
-        name, panels = run_panels(run, args.reference)
+        name, panels = run_panels(run, args.reference, [m.resolve() for m in args.merge])
         for file_name, fig, count in panel_figures(name, panels):
             assert_layout(fig)
             target = run / "figures" / LEGACY_FIGURE_NAMES.get(run.name, file_name)

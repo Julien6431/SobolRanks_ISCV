@@ -1,4 +1,5 @@
 from importlib.resources import files
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -430,3 +431,35 @@ def test_mc_shapley_on_additive_model_with_lognormal_input():
     shapley = MC(phi, input_distr, 20000, Nu=5000).get_indices()
 
     np.testing.assert_allclose(shapley, [0.2, 0.8], atol=0.05)
+
+
+def test_run_panels_merges_predictions_of_other_runs(tmp_path):
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "figures"))
+    import generate_run_figures as gen
+
+    def make_run(name, estimators, case="sobol_g"):
+        run = tmp_path / name
+        (run / ".hydra").mkdir(parents=True)
+        (run / "predictions").mkdir()
+        estimators_yaml = "\n".join(f"    - {key}" for key in estimators)
+        (run / ".hydra" / "config.yaml").write_text(
+            "setup:\n  _target_: gsa_iscv.experiments.sobol_experiment.SobolExperiment\n"
+            f"  estimators:\n{estimators_yaml}\n  method:\n    kind: sobol_first\n"
+            f"test_case:\n  name: {case}\n"
+        )
+        for key, values in _fake_predictions(estimators, 6, 3).items():
+            np.save(run / "predictions" / f"{key}.npy", values)
+        return run
+
+    new = make_run("new", ["cv_ranks", "is_ranks"])
+    old = make_run("old", ["ranks", "is_ranks"])
+    other = make_run("other", ["ranks"], case="cantilever_beam")
+
+    name, panels = gen.run_panels(new, merge=[old])
+
+    assert name == "sobol_g"
+    assert set(panels["first"]) == {"cv_ranks", "is_ranks", "ranks"}
+    with pytest.raises(ValueError, match="not the same experiment"):
+        gen.run_panels(new, merge=[other])

@@ -113,13 +113,30 @@ At equal budget (`2N` evaluations), two ablations of IS-CV are available:
 | `cv_ranks` | `cv_knn` | `f_X` (`alphas=f_X`) | yes |
 | `is_ranks` | `is_knn` | Gaussian approx. of `g_opt` (`alphas=g_opt`) | no |
 
-The ablation configs run them next to the baselines on the three Sobol cases:
+The ablation configs reuse the parameters of the existing Sobol runs of the
+article (`N=10000`, `n_rep=100`, `seed=42`, `alphas: null`; Sobol-G with
+`a=[3, 2, 1, 1, 0.5, 0.1]`, exp_function in dimension 10) and run **only**
+`cv_ranks` and `is_ranks`. The ranks, pick-freeze and IS-CV results are not
+recomputed: they are merged from the saved runs when drawing the figure.
 
 ```bash
 uv run -m gsa_iscv.main experiment=ablation/cantilever_beam
 uv run -m gsa_iscv.main experiment=ablation/exp_function
 uv run -m gsa_iscv.main experiment=ablation/sobol_g
 ```
+
+Each run draws a figure with its two estimators and the reference. The
+comparison figure with all five estimators is then:
+
+```bash
+uv run python scripts/figures/generate_run_figures.py logs/<ablation run> --merge logs/<existing run>
+```
+
+| Case | Existing run to merge |
+|---|---|
+| cantilever_beam | `cantilever_beam_sobol_2026-10-08_07-34-48` |
+| exp_function | `exp_function_sobol_2026-10-08_07-37-36` |
+| sobol_g | `sobol_g_sobol_2026-10-08_12-24-37` |
 
 ### Quick Diagnostic Runs
 
