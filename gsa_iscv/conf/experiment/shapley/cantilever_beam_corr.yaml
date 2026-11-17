@@ -7,6 +7,9 @@ defaults:
   - /test_case: cantilever_beam_corr
 
 setup:
+  # Reference Shapley effects, once computed with
+  #   uv run python scripts/compute_reference_indices.py --test-case cantilever_beam_corr --target shapley --N 1000000
+  # reference_file: cantilever_beam_corr_shapley_N1000000_seed42_auto.npz
   estimators:
     - mc_knn
     - iscv_knn

@@ -9,6 +9,8 @@ defaults:
   - /test_case: exp_function
 
 setup:
+  # Reference indices drawn on the figures (file in numerical_examples/ref_values).
+  reference_file: exp_function_sobol_first_theoretical_dim10.npz
   estimators:
     - ranks
     - pick_freeze

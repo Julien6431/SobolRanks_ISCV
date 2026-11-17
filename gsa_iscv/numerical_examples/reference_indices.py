@@ -16,6 +16,34 @@ REF_VALUES_DIR = Path(__file__).resolve().parent / "ref_values"
 TARGETS = ("sobol_first", "sobol_total", "shapley", "all")
 
 
+def load_reference_vector(path, kind):
+    """Reference indices stored in an .npz file of ``REF_VALUES_DIR``.
+
+    ``path`` may be a file name inside ``REF_VALUES_DIR``. For Sobol kinds the
+    joint first+total vector is preferred when the file holds it.
+    """
+    path = Path(path)
+    if not path.is_absolute() and not path.exists():
+        path = REF_VALUES_DIR / path
+    if kind == "shapley":
+        keys = ("shapley_values",)
+    else:
+        keys = ("sobol_total_values", "sobol_first_values")
+    with np.load(path) as archive:
+        key = next((key for key in keys if key in archive), "values")
+        return np.asarray(archive[key], dtype=float)
+
+
+def split_reference(values, kind, dim):
+    """Return ``(first-order or Shapley reference, total-order reference)``."""
+    values = np.asarray(values, dtype=float)
+    if kind != "shapley" and len(values) == 2 * dim:
+        return values[:dim], values[dim:]
+    if len(values) != dim:
+        raise ValueError(f"Reference of length {len(values)} for dimension {dim}")
+    return values, None
+
+
 def parse_coefficients(a_string: str | None) -> list[float] | None:
     if a_string is None:
         return None

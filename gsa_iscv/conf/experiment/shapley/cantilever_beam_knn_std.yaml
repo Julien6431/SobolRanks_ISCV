@@ -8,6 +8,8 @@ defaults:
   - /test_case: cantilever_beam
 
 setup:
+  # Reference indices drawn on the figures (file in numerical_examples/ref_values).
+  reference_file: cantilever_beam_shapley_N1000000_seed42_auto.npz
   estimators:
     - mc_knn
     - mc_knn_std

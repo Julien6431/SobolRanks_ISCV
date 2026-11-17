@@ -9,6 +9,8 @@ defaults:
   - /test_case: sobol_g
 
 setup:
+  # Reference indices drawn on the figures (file in numerical_examples/ref_values).
+  reference_file: sobol_g_theoretical_dim3.npz
   estimators:
     - ranks
     - pick_freeze

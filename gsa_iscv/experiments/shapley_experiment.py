@@ -30,8 +30,6 @@ SHAPLEY_ESTIMATOR_KWARGS = {
 
 
 class ShapleyExperiment(BaseExperiment):
-    figure_xlabel_template = "$Sh_{{{i}}}$"
-
     def __init__(self, estimators, N, n_rep, test_case, method=None, **kwargs):
         super().__init__(estimators, N, n_rep, test_case, **kwargs)
 

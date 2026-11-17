@@ -90,6 +90,9 @@ Reference Shapley effects (MC on the exact Gaussian latent space):
 uv run python scripts/compute_reference_indices.py --test-case cantilever_beam_corr --target shapley --N 1000000
 ```
 
+Then uncomment `reference_file` in `conf/experiment/shapley/cantilever_beam_corr.yaml`
+to draw them on the figures (or redraw an existing run, see [Figures](#figures)).
+
 ### Standardised MC kNN (Shapley)
 
 `mc_knn_std` is the MC kNN baseline run on inputs standardised with the
@@ -234,18 +237,37 @@ Typical contents:
 - `main.log`: run log
 - `predictions/*.npy`: raw repeated estimator outputs
 - `metrics/*.csv`: empirical mean and standard deviation
-- `figures/*.pdf`: boxplots
+- `figures/*.pdf`: figures in the article style (see below)
 
-Figures use the bundled Fontin Sans fonts for tick labels, mathematical labels,
-titles, and legends. To restyle all saved experiment and notebook PDFs from their
-existing predictions (without rerunning estimators):
+### Figures
+
+Experiments end by drawing their figures in the article style: boxplots with the
+jittered estimations, the reference value as a dashed line, a one-row legend
+next to the horizontal y label, and the bundled Fontin Sans fonts. Labels and
+colours of every estimator are in `METHODS` (`gsa_iscv/utils/plot_figures.py`);
+the colours of neighbouring boxes are checked for colour-vision-deficiency
+separation.
+
+| Experiment | Figure |
+|---|---|
+| first-order Sobol | `<case>_first_order.pdf` |
+| first- and total-order Sobol | `<case>_sobol_combined.pdf` (both orders on one axis) |
+| Shapley with `mc` | `<case>_shapley_combined.pdf` (all methods, then without MC) |
+| Shapley without `mc` | `<case>_shapley.pdf` |
+
+The reference line comes from `setup.reference_file`, an .npz written by
+`scripts/compute_reference_indices.py` (a file name in
+`gsa_iscv/numerical_examples/ref_values/` or a path); it is copied to
+`predictions/ref_values.npy`. The ablation and `cantilever_beam_knn_std`
+configs set it already.
+
+To redraw the figures of saved runs from their predictions (without rerunning
+the estimators), optionally adding a reference:
 
 ```bash
-uv run python scripts/figures/restyle_log_figures.py
+uv run python scripts/figures/generate_run_figures.py logs/<run> [--reference <file>.npz]
+uv run python scripts/figures/generate_run_figures.py --all
 ```
-
-Add `--preview-dir logs/figure_previews` to also export PNG previews.
-Multi-panel `*_combined.pdf` figures are skipped by this script.
 
 The article's global Sobol comparison figures (first-order-only run versus
 joint first/total run, one PDF per model in `logs/global_figures/`) are
@@ -256,9 +278,9 @@ uv run python scripts/figures/generate_global_sobol_comparisons.py [--model sobo
 ```
 
 The run pairs are listed in `RUN_PAIRS` inside the script. Ghostscript
-(`rungs`, used for tight cropping) and `pdffonts` (poppler, used for the
-embedded-font checks) must be on the `PATH`. Shared drawing helpers live in
-`scripts/figures/article_style.py`.
+(`rungs`, `gswin64c` or `gs`, used for tight cropping) and `pdffonts` (poppler,
+used for the embedded-font checks) must be on the `PATH`. Without Ghostscript,
+experiment figures fall back to Matplotlib's tight bounding box.
 
 ## Core API Example
 
@@ -309,7 +331,7 @@ gsa_iscv/experiments/                    experiment orchestration
 gsa_iscv/methods/                        estimator classes
 gsa_iscv/multiple_expectations_algorithms/ IS-CV algorithms
 gsa_iscv/numerical_examples/             test cases
-gsa_iscv/utils/                          plotting utilities and figure style
+gsa_iscv/utils/                          article-style figures and fonts
 scripts/compute_reference_indices.py     reference Sobol/Shapley indices
 scripts/figures/                         article figure generation
 tests/                                   public API and regression tests

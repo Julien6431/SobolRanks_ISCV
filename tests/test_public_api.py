@@ -331,6 +331,77 @@ def test_plot_methods_cover_all_experiment_estimators():
     assert not missing
 
 
+def _fake_predictions(estimators, n_rep, n_cols, seed=0):
+    rng = np.random.default_rng(seed)
+    return {key: rng.normal(0.3, 0.05, (n_rep, n_cols)) for key in estimators}
+
+
+@pytest.mark.parametrize(
+    ("kind", "estimators", "n_cols", "expected"),
+    [
+        ("sobol_first", ["ranks", "pick_freeze", "iscv_ranks", "cv_ranks", "is_ranks"],
+         3, "case_first_order.pdf"),
+        ("sobol_total", ["pick_freeze", "iscv_ranks"], 6, "case_sobol_combined.pdf"),
+        ("shapley", ["mc_knn", "mc_knn_std", "iscv_knn"], 3, "case_shapley.pdf"),
+        ("shapley", ["mc_knn", "mc", "iscv_knn"], 3, "case_shapley_combined.pdf"),
+    ],
+)
+def test_panel_figures_draw_article_style(kind, estimators, n_cols, expected):
+    import matplotlib.pyplot as plt
+
+    from gsa_iscv.utils.plot_figures import assert_layout, make_panels, panel_figures
+
+    data = _fake_predictions(estimators, 20, n_cols)
+    reference = np.full(3, 0.3)
+    panels = make_panels(kind, data, 3, reference, reference if n_cols == 6 else None)
+
+    [(file_name, fig, count)] = panel_figures("case", panels)
+
+    assert file_name == expected
+    expected_count = sum(values.size for values in data.values())
+    if file_name.endswith("_shapley_combined.pdf"):  # bottom panel: all but MC
+        expected_count += sum(v.size for k, v in data.items() if k != "mc")
+    assert count == expected_count
+    assert_layout(fig)
+    plt.close(fig)
+
+
+def test_reference_vector_is_split_by_kind():
+    from gsa_iscv.numerical_examples.reference_indices import (
+        load_reference_vector,
+        split_reference,
+    )
+
+    sobol = load_reference_vector("sobol_g_theoretical_dim3.npz", "sobol_first")
+    first, total = split_reference(sobol, "sobol_first", 3)
+    shapley, none = split_reference(
+        load_reference_vector("sobol_g_theoretical_dim3.npz", "shapley"), "shapley", 3
+    )
+
+    assert np.all(first < shapley) and np.all(shapley < total)
+    assert none is None
+    with pytest.raises(ValueError, match="Reference of length"):
+        split_reference(sobol, "sobol_first", 4)
+
+
+def test_experiment_saves_figure_with_reference_file(tmp_path, monkeypatch):
+    from gsa_iscv.experiments import SobolExperiment
+
+    monkeypatch.chdir(tmp_path)
+    experiment = SobolExperiment(
+        ["pick_freeze", "iscv_ranks"], N=8, n_rep=2,
+        test_case=CaseLoader(name="sobol_g", dim=3),
+        reference_file="sobol_g_theoretical_dim3.npz",
+    )
+    for key, values in _fake_predictions(experiment.estimators, 10, 3).items():
+        np.save(tmp_path / "predictions" / f"{key}.npy", values)
+
+    experiment.save_fig()
+
+    assert (tmp_path / "figures" / "sobol_g_first_order.pdf").stat().st_size > 0
+    assert np.load(tmp_path / "predictions" / "ref_values.npy").shape == (6,)
+
+
 def test_gaussian_copula_correlation_supports_independent_and_normal_copulas():
     import openturns as ot
 

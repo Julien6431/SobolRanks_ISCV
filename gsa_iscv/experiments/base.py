@@ -3,17 +3,25 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from ..utils.plot_figures import plot_boxplots
+from ..numerical_examples.reference_indices import (
+    load_reference_vector,
+    split_reference,
+)
+from ..utils.plot_figures import (
+    REFERENCE_KEY,
+    make_panels,
+    panel_figures,
+    save_figure_pdf,
+)
 from ..utils_logger import get_pylogger
 
 log = get_pylogger(__name__)
 
 
 class BaseExperiment:
-    figure_methods = None
-    figure_xlabel_template = "$S_{{{i}}}$"
-
-    def __init__(self, estimators, N, n_rep, test_case, **kwargs):
+    def __init__(self, estimators, N, n_rep, test_case, reference_file=None, **kwargs):
+        """``reference_file``: optional .npz of reference indices (a file name in
+        numerical_examples/ref_values or a path) drawn on the figures."""
         if N <= 0:
             raise ValueError("N must be positive")
         if n_rep <= 0:
@@ -24,6 +32,7 @@ class BaseExperiment:
         self.test_case = test_case
         self.phi = self.test_case.get_phi()
         self.input_distr = self.test_case.get_input_distr()
+        self.reference_file = reference_file
         self.kwargs = kwargs
 
         self.pred_dir = Path("predictions")
@@ -55,40 +64,38 @@ class BaseExperiment:
     def run_experiment(self):
         raise NotImplementedError("run_experiment not implemented")
 
+    def _reference(self, dim):
+        ref_file = self.pred_dir / f"{REFERENCE_KEY}.npy"
+        if self.reference_file is not None:
+            values = load_reference_vector(self.reference_file, self.method.kind)
+            np.save(ref_file, values)
+        elif ref_file.exists():
+            values = np.load(ref_file)
+        else:
+            return None, None
+        return split_reference(values, self.method.kind, dim)
+
     def save_fig(self):
+        """Draw the article-style figures; predictions are already saved, so a
+        drawing failure is logged instead of raised."""
         self.fig_dir = Path("figures")
         self.fig_dir.mkdir(parents=True, exist_ok=True)
-
-        dim = self.test_case.dim
-        first_order_data = {}
-        total_order_data = {}
-
-        for estimator in self.estimators:
-            data = np.load(self.pred_dir / f"{estimator}.npy")
-            if data.shape[1] == 2 * dim:
-                first_order_data[estimator] = data[:, :dim]
-                total_order_data[estimator] = data[:, dim:]
-            else:
-                first_order_data[estimator] = data
-
-        ref_file = self.pred_dir / "ref_values.npy"
-        if ref_file.exists():
-            first_order_data["ref_values"] = np.load(ref_file)
-
-        self._save_boxplots(
-            first_order_data, self.figure_xlabel_template, "first_order"
-        )
-        self._save_boxplots(total_order_data, "$S_{{{i}}}^T$", "total_order")
-
-    def _save_boxplots(self, data, xlabel_template, suffix):
-        if not data:
-            return
-        fig, _ = plot_boxplots(
-            data, methods=self.figure_methods, xlabel_template=xlabel_template
-        )
-        fig.savefig(
-            self.fig_dir / f"{self.test_case.name}_{suffix}.pdf",
-            bbox_inches="tight",
-            dpi=700,
-        )
-        plt.close(fig)
+        try:
+            dim = self.test_case.dim
+            data = {
+                estimator: np.load(self.pred_dir / f"{estimator}.npy")
+                for estimator in self.estimators
+            }
+            reference, reference_total = self._reference(dim)
+            panels = make_panels(
+                self.method.kind, data, dim, reference, reference_total
+            )
+            for file_name, fig, _ in panel_figures(self.test_case.name, panels):
+                save_figure_pdf(fig, self.fig_dir / file_name)
+                plt.close(fig)
+                log.info(f"Figure saved to {self.fig_dir / file_name}")
+        except Exception:
+            log.exception(
+                "Figure drawing failed; redraw it from the saved predictions with "
+                "scripts/figures/generate_run_figures.py"
+            )
