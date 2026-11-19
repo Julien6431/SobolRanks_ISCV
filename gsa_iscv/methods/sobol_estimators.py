@@ -6,6 +6,12 @@ from ..multiple_expectations_algorithms import (
     closed_csobol_ISCV_ranks,
     learn_parameters,
 )
+from ..multiple_expectations_algorithms.utils import (
+    compute_weights,
+    get_extend,
+    get_g_theta,
+    get_indices,
+)
 from .base import BaseEstimator, Method
 
 
@@ -98,6 +104,74 @@ class Saltelli(BaseEstimator):
     def get_otSobol(self):
         self._require_fitted()
         return self.mySobol
+
+
+class SobolRanksOptIS(BaseEstimator):
+    """First-order Sobol' indices, one optimal IS density per index.
+
+    ``N`` is the total number of model evaluations:
+
+    1. N/2 points drawn from the input density f;
+    2. on this sample, the optimal density of each Pick-Freeze expectation
+       E[Y Y^i] is approximated by a Gaussian (cross-entropy, ``get_g_theta``);
+    3. for each i, N/2/dim points drawn from the density of i give E[Y Y^i]
+       by the rank estimator with IS weights Y f/g sqrt(g_i/f_i);
+    4. E[Y] and V(Y) from all the points of step 3, with the IS weights
+       f / g_mix of the mixture g_mix = sum_i n_i/n g_i of the densities;
+    5. S_i = (E[Y Y^i] - E[Y]^2) / V(Y).
+    """
+
+    def __init__(self, phi, input_distr, N, method=None, fit=True, **kwargs):
+        if method is None:
+            method = Method(kind="sobol_first")
+        super().__init__(phi, input_distr, N, method=method, **kwargs)
+        if fit:
+            self.fit()
+
+    def fit(self):
+        dim = self.dim
+
+        # 1. N/2 points from f.
+        X = np.array(self.input_distr.getSample(self.N // 2))
+        Y = np.array(self.phi(X)).flatten()
+
+        # 2. Optimal densities of the expectations E[Y Y^i], learned on it.
+        W = Y.reshape((-1, 1)) * np.ones((len(Y), dim + 2))
+        W[:, -1] = Y**2
+        g_thetas = get_g_theta(X, W=W, indices=get_indices(X, subsets="first_order"))
+
+        # 3. N/2/dim points from each density: rank-IS estimator of E[Y Y^i].
+        n_i = self.N // 2 // dim
+        self.eta = np.zeros(dim)
+        X_all, Y_all = [], []
+        for i in range(dim):
+            g_i = g_thetas[i]
+            X_i = np.array(g_i.getSample(n_i))
+            Y_i = np.array(self.phi(X_i)).flatten()
+            weights = compute_weights(X_i, Y_i, self.input_distr, g_i, subsets=[i])
+            indices = get_indices(X_i, subsets="first_order")[:, [i], :]
+            self.eta[i] = np.mean(get_extend(indices, weights)[:, 0])
+            X_all.append(X_i)
+            Y_all.append(Y_i)
+
+        # 4. E[Y] and V(Y) on all these points, mixture of the densities
+        # (same n_i for each density, so equal mixture weights).
+        X_all, Y_all = np.vstack(X_all), np.concatenate(Y_all)
+        fX = np.array(self.input_distr.computePDF(X_all)).flatten()
+        g_mix = np.mean(
+            [np.array(g.computePDF(X_all)).flatten() for g in g_thetas[:dim]], axis=0
+        )
+        w = fX / g_mix
+        self.mean = np.mean(w * Y_all)
+        self.var = np.mean(w * Y_all**2) - self.mean**2
+
+        self._fitted = True
+        return self
+
+    def get_indices(self):
+        self._require_fitted()
+        # 5. First-order Sobol' indices.
+        return (self.eta - self.mean**2) / self.var
 
 
 class SobolISCV(BaseEstimator):

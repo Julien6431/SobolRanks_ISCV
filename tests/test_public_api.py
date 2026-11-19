@@ -294,6 +294,34 @@ def test_sobol_iscv_ablation_variants_run(kwargs):
     assert np.all(np.isfinite(indices))
 
 
+def test_optis_ranks_is_registered():
+    from gsa_iscv.experiments.sobol_experiment import SOBOL_ESTIMATORS
+    from gsa_iscv.methods import SobolRanksOptIS
+    from gsa_iscv.utils.plot_figures import METHODS
+
+    assert SOBOL_ESTIMATORS["optis_ranks"] is SobolRanksOptIS
+    assert "optis_ranks" in METHODS
+
+
+def test_optis_ranks_uses_half_budget_for_pilot_and_rest_per_index():
+    import openturns as ot
+
+    from gsa_iscv.methods import SobolRanksOptIS
+
+    case = CaseLoader.gaussian_linear()
+    calls = []
+
+    def counted(x):
+        calls.append(len(x))
+        return case.get_phi()(x)
+
+    phi = ot.PythonFunction(case.dim, 1, func_sample=counted)
+    indices = SobolRanksOptIS(phi, case.get_input_distr(), 1200).get_indices()
+    assert calls == [600] + [600 // case.dim] * case.dim
+    assert indices.shape == (case.dim,)
+    assert np.all(np.isfinite(indices))
+
+
 def test_learn_parameters_rejects_unknown_alpha_strategy():
     from gsa_iscv.multiple_expectations_algorithms import learn_parameters
 

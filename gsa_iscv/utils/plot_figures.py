@@ -39,6 +39,7 @@ METHODS = {
     "meaiscv_ranks": {"label": "Ranks MEaISCV", "color": "#9463B5"},
     "ranks": {"label": "Ranks", "color": "#29978C"},
     "pick_freeze": {"label": "Pick–Freeze", "color": "#D88030"},
+    "optis_ranks": {"label": "Ranks optimal IS", "color": "#A23B72"},
     # Shapley estimators
     "iscv_knn": {"label": "IS-CV kNN", "color": "#2878B5"},
     # Separated from its blue and teal neighbours (iscv_knn, mc_knn), but too

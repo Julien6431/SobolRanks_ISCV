@@ -48,13 +48,27 @@ RUN_PAIRS = (
 )
 
 
-def load_pair(model, first_name, joint_name):
+def load_pair(model, first_name, joint_name, extra_first=()):
+    """``extra_first``: run names whose first-order estimators are added to the
+    first-order panel (same model and N)."""
     first_run, joint_run = (ROOT / "logs" / name for name in (first_name, joint_name))
     first_cfg = OmegaConf.load(first_run / ".hydra/config.yaml")
     joint_cfg = OmegaConf.load(joint_run / ".hydra/config.yaml")
     assert first_cfg.test_case.name == joint_cfg.test_case.name == model
     assert first_cfg.N == joint_cfg.N
     first = run_panels(first_run)[1]["first"]
+    for name in extra_first:
+        extra_run = ROOT / "logs" / name
+        extra_cfg = OmegaConf.load(extra_run / ".hydra/config.yaml")
+        assert extra_cfg.test_case.name == model and extra_cfg.N == first_cfg.N
+        if model == "sobol_g":
+            np.testing.assert_array_equal(extra_cfg.test_case.a, first_cfg.test_case.a)
+        for key, values in run_panels(extra_run)[1]["first"].items():
+            if key == REFERENCE_KEY:
+                np.testing.assert_allclose(values, first[REFERENCE_KEY], atol=1e-12)
+            else:
+                assert key not in first, f"{key} already in {first_name}"
+                first[key] = values
     joint_panels = run_panels(joint_run)[1]
     joint_first, joint_total = joint_panels["first"], joint_panels["total"]
     estimators = [key for key in first if key != REFERENCE_KEY]
@@ -136,11 +150,30 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=[model for model, _, _ in RUN_PAIRS],
                         help="Regenerate only one model's global figure")
+    parser.add_argument(
+        "--add-first", nargs="+", default=[], metavar="RUN",
+        help="Runs (names in logs/) whose first-order estimators are added to the "
+             "first-order panel of their model; requires --suffix",
+    )
+    parser.add_argument(
+        "--suffix",
+        help="Write <model>_sobol_comparison_<suffix>.pdf, next to the existing figures",
+    )
     args = parser.parse_args()
     if ghostscript_executable() is None:
         parser.error("Ghostscript (rungs, gswin64c or gs) is required for tight cropping")
-    selected = [pair for pair in RUN_PAIRS if args.model is None or pair[0] == args.model]
-    targets = {OUTPUT / f"{model}_sobol_comparison.pdf" for model, _, _ in selected}
+    if bool(args.add_first) != bool(args.suffix):
+        parser.error("--add-first and --suffix go together")
+    extra = {}
+    for name in args.add_first:
+        model = OmegaConf.load(ROOT / "logs" / name / ".hydra/config.yaml").test_case.name
+        extra.setdefault(model, []).append(name)
+    selected = [
+        pair for pair in RUN_PAIRS
+        if (args.model is None or pair[0] == args.model) and (not extra or pair[0] in extra)
+    ]
+    stem = "_sobol_comparison" + (f"_{args.suffix}" if args.suffix else "")
+    targets = {OUTPUT / f"{model}{stem}.pdf" for model, _, _ in selected}
     originals = {path: digest(path) for path in targets if path.is_file()}
     protected = {
         path: digest(path)
@@ -152,14 +185,16 @@ def main():
     configure_figure_style()
     pending = []
     for model, first_run, joint_run in selected:
-        data = load_pair(model, first_run, joint_run)
+        data = load_pair(model, first_run, joint_run, extra.get(model, ()))
         fig, first_count, joint_count = draw_comparison(*data)
         content = figure_pdf_bytes(fig)
         plt.close(fig)
-        target = OUTPUT / f"{model}_sobol_comparison.pdf"
+        target = OUTPUT / f"{model}{stem}.pdf"
         font_scale = FONT_SCALE
+        extra_runs = {"extra_first_runs": extra[model]} if model in extra else {}
         pending.append((target, content, {
             "model": model, "first_only_run": first_run, "joint_run": joint_run,
+            **extra_runs,
             "dimensions": data[2], "observations": {"first_only": first_count, "joint": joint_count},
             "font_sizes_pt": {"ylabel": 15 * font_scale, "xticks": 18 * font_scale,
                               "yticks": 13 * font_scale,
@@ -172,8 +207,8 @@ def main():
         assert digest(path) == previous, f"Figure changed during preparation: {path}"
     report_path = TOOLS / "global_sobol_comparisons.json"
     prior = json.loads(report_path.read_text())["figures"] if report_path.exists() else []
-    selected_names = {model for model, _, _ in selected}
-    report = [entry for entry in prior if entry["model"] not in selected_names]
+    written = {str(target.relative_to(ROOT)) for target, _, _ in pending}
+    report = [entry for entry in prior if entry["pdf"] not in written]
     for target, content, metadata in pending:
         with target.open("wb") as stream:
             stream.write(content)
@@ -184,7 +219,7 @@ def main():
     for path, previous in protected.items():
         assert digest(path) == previous, f"Existing file changed: {path}"
     report_path.write_text(json.dumps({
-        "figures": sorted(report, key=lambda entry: entry["model"]),
+        "figures": sorted(report, key=lambda entry: (entry["model"], entry["pdf"])),
         "existing_files_verified_unchanged": len(protected),
     }, indent=2))
     print(f"Updated {len(pending)} tightly cropped global PDF(s) in {OUTPUT}.")
