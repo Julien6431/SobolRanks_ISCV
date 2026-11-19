@@ -93,6 +93,19 @@ uv run python scripts/compute_reference_indices.py --test-case cantilever_beam_c
 Then uncomment `reference_file` in `conf/experiment/shapley/cantilever_beam_corr.yaml`
 to draw them on the figures (or redraw an existing run, see [Figures](#figures)).
 
+#### Centred IS-CV
+
+With these correlations Var(Y) is only about 5 % of E[Y]^2, so the variance and
+the closed Sobol variances are differences of nearly equal expectations, and the
+IS-CV estimation errors are amplified. The option `centring=True` of
+`closed_csobol_ISCV_ranks` estimates the expectations of the output centred on
+the pilot mean, then converts them back exactly. The estimator `iscv_knn_centred`
+uses it:
+
+```bash
+uv run -m gsa_iscv.main experiment=shapley/cantilever_beam_corr_centred
+```
+
 ### Standardised MC kNN (Shapley)
 
 `mc_knn_std` is the MC kNN baseline run on inputs standardised with the

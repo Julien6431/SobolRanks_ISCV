@@ -308,6 +308,45 @@ def test_learn_parameters_rejects_unknown_alpha_strategy():
         )
 
 
+def test_uncentred_expectations_keep_variances_exact():
+    from gsa_iscv.multiple_expectations_algorithms.csobol_iscv_rank import (
+        centre_expectations,
+        uncentre_expectations,
+    )
+
+    # Closed expectations of (Y - c)(Y' - c), then E[Y - c], E[(Y - c)^2].
+    centred = np.array([0.3, 0.1, 0.05, 0.4])
+    c = 2.0
+    hat_I = uncentre_expectations(centred, c)
+
+    assert hat_I[-2] == pytest.approx(c + centred[-2])
+    # Variance and closed Sobol variances are those of the centred output.
+    assert hat_I[-1] - hat_I[-2] ** 2 == pytest.approx(centred[-1] - centred[-2] ** 2)
+    np.testing.assert_allclose(hat_I[:-2] - hat_I[-2] ** 2, centred[:-2] - centred[-2] ** 2)
+    np.testing.assert_allclose(uncentre_expectations(centred, 0.0), centred)
+    np.testing.assert_allclose(centre_expectations(hat_I, c), centred)
+
+
+@pytest.mark.slow
+def test_shapley_iscv_centring_runs():
+    from gsa_iscv.experiments.shapley_experiment import (
+        SHAPLEY_ESTIMATOR_KWARGS,
+        SHAPLEY_ESTIMATORS,
+    )
+
+    assert SHAPLEY_ESTIMATORS["iscv_knn_centred"] is ShapleyISCV
+    assert SHAPLEY_ESTIMATOR_KWARGS["iscv_knn_centred"] == {"centring": True}
+
+    test_case = CaseLoader.gaussian_linear()
+    estimator = ShapleyISCV(
+        test_case.get_phi(), test_case.get_input_distr(), N=300, centring=True
+    )
+    indices = estimator.get_indices()
+    assert indices.shape == (test_case.dim,)
+    assert np.all(np.isfinite(indices))
+    assert np.sum(indices) == pytest.approx(1.0)
+
+
 def test_sobol_g_gaussian_indices_are_consistent():
     from gsa_iscv.numerical_examples.reference_indices import sobol_g_gaussian_indices
 

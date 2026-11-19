@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from tqdm import tqdm
@@ -15,6 +17,8 @@ SHAPLEY_ESTIMATORS = {
     # i.e. the same pre-processing as the IS-CV estimator.
     "mc_knn_std": MCkNN,
     "iscv_knn": ShapleyISCV,
+    # IS-CV with the output centred on the pilot mean in the final estimation.
+    "iscv_knn_centred": ShapleyISCV,
     # Ablations of IS-CV (same budget as iscv_knn):
     # CV only: sample from f_X, keep the learned control variates.
     "cv_knn": ShapleyISCV,
@@ -24,6 +28,7 @@ SHAPLEY_ESTIMATORS = {
 
 # Keyword arguments overriding the setup-level kwargs for a given estimator.
 SHAPLEY_ESTIMATOR_KWARGS = {
+    "iscv_knn_centred": {"centring": True},
     "cv_knn": {"alphas": "f_X", "control_variates": True},
     "is_knn": {"alphas": "g_opt", "control_variates": False},
 }
@@ -54,6 +59,7 @@ class ShapleyExperiment(BaseExperiment):
                         np.diag(np.array(self.input_distr.getCovariance()))
                     ),
                 )
+            partial_file = f"{self.pred_dir}/{estimator}.partial.npy"
             for n in tqdm(range(self.n_rep)):
                 if estimator in ("mc_knn", "mc_knn_std"):
                     X = np.array(self.input_distr.getSample(2 * self.N))
@@ -76,10 +82,13 @@ class ShapleyExperiment(BaseExperiment):
                     data[n] = self._instantiate_estimator(
                         estimator_cls, N=self.N, **kwargs
                     ).get_indices()
+                # Repetitions done so far, to follow a long run.
+                np.save(partial_file, data[: n + 1])
 
             log.info(f"Estimator {estimator} successfully done!")
             file_name = f"{self.pred_dir}/{estimator}.npy"
             np.save(file_name, data)
+            Path(partial_file).unlink(missing_ok=True)
             log.info(f"Data saved to {file_name}.")
 
             pd_data = pd.DataFrame(
