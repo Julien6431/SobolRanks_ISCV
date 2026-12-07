@@ -1,3 +1,3 @@
 _target_: gsa_iscv.numerical_examples.test_case_module.TestCaseLoader
-name: genz
-dim: 10
+name: fire_spread_latent
+rho: 0

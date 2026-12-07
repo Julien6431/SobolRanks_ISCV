@@ -1,5 +1,0 @@
-# @package _global_
-
-defaults:
-  - /experiment/sobol: base
-  - /test_case: genz

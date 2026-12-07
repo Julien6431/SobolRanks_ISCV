@@ -7,8 +7,8 @@ from .test_cases_examples import (
     cantilever_beam,
     exp_function,
     fire_spread,
+    fire_spread_latent,
     gaussian_linear,
-    genz_function,
     sobol_function,
 )
 
@@ -55,14 +55,14 @@ class TestCaseLoader:
                 rho = kwargs.get("rho", -0.8)
                 self._case_metadata["rho"] = rho
                 self.phi, self.input_distr = fire_spread(rho=rho)
+            elif self.name == "fire_spread_latent":
+                rho = kwargs.get("rho", 0.0)
+                self._case_metadata["rho"] = rho
+                self.phi, self.input_distr = fire_spread_latent(rho=rho)
             elif self.name == "exp_function":
                 dim = kwargs.get("dim", 10)
                 self._case_metadata["dim"] = dim
                 self.phi, self.input_distr = exp_function(dim)
-            elif self.name == "genz":
-                dim = kwargs.get("dim", 10)
-                self._case_metadata["dim"] = dim
-                self.phi, self.input_distr = genz_function(dim)
             else:
                 raise ValueError(
                     f"Unknown test case name '{self.name}'. Provide phi and input_distr for a custom case."

@@ -255,6 +255,45 @@ def test_mcknn_standardisation_uses_given_marginal_moments():
     np.testing.assert_allclose(estimator.marginal_stds, [100.0, 100.0])
 
 
+def test_fire_spread_latent_matches_the_physical_model():
+    from scipy.special import ndtr
+
+    from gsa_iscv.numerical_examples.test_cases_examples import (
+        fire_spread,
+        fire_spread_latent_to_inputs,
+    )
+
+    phi, input_distr = fire_spread(rho=0)
+    latent = CaseLoader(name="fire_spread_latent")
+    Z = np.random.default_rng(0).normal(size=(200, 10))
+    X = fire_spread_latent_to_inputs(Z)
+
+    # Same marginals (dead fuel moisture apart, truncated at 0) and same output.
+    for i in set(range(10)) - {5}:
+        cdf = input_distr.getMarginal(i).computeCDF(X[:, [i]].tolist())
+        np.testing.assert_allclose(np.array(cdf).ravel(), ndtr(Z[:, i]), atol=1e-10)
+    np.testing.assert_allclose(
+        np.array(latent.get_phi()(Z)), np.array(phi(X)), rtol=1e-10
+    )
+    # Even far in the tails, the points stay in the domain.
+    far = np.random.default_rng(1).normal(scale=4.0, size=(1000, 10))
+    assert np.isfinite(np.array(latent.get_phi()(far))).all()
+
+
+def test_fire_spread_shapley_reference_batches_sum_to_one():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).parents[1] / "scripts/compute_fire_spread_references.py"
+    spec = importlib.util.spec_from_file_location("fire_references", path)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+
+    values, error = script.compute("shapley", 200, batches=2)
+    assert values.shape == error.shape == (10,)
+    assert values.sum() == pytest.approx(1.0)
+
+
 def test_ablation_estimators_are_registered():
     from gsa_iscv.experiments.shapley_experiment import (
         SHAPLEY_ESTIMATOR_KWARGS,
@@ -294,6 +333,34 @@ def test_sobol_iscv_ablation_variants_run(kwargs):
     assert np.all(np.isfinite(indices))
 
 
+def test_optis_ranks_is_registered():
+    from gsa_iscv.experiments.sobol_experiment import SOBOL_ESTIMATORS
+    from gsa_iscv.methods import SobolRanksOptIS
+    from gsa_iscv.utils.plot_figures import METHODS
+
+    assert SOBOL_ESTIMATORS["optis_ranks"] is SobolRanksOptIS
+    assert "optis_ranks" in METHODS
+
+
+def test_optis_ranks_uses_half_budget_for_pilot_and_rest_per_index():
+    import openturns as ot
+
+    from gsa_iscv.methods import SobolRanksOptIS
+
+    case = CaseLoader.gaussian_linear()
+    calls = []
+
+    def counted(x):
+        calls.append(len(x))
+        return case.get_phi()(x)
+
+    phi = ot.PythonFunction(case.dim, 1, func_sample=counted)
+    indices = SobolRanksOptIS(phi, case.get_input_distr(), 1200).get_indices()
+    assert calls == [600] + [600 // case.dim] * case.dim
+    assert indices.shape == (case.dim,)
+    assert np.all(np.isfinite(indices))
+
+
 def test_learn_parameters_rejects_unknown_alpha_strategy():
     from gsa_iscv.multiple_expectations_algorithms import learn_parameters
 
@@ -306,45 +373,6 @@ def test_learn_parameters_rejects_unknown_alpha_strategy():
             "first_order",
             alphas="bad",
         )
-
-
-def test_uncentred_expectations_keep_variances_exact():
-    from gsa_iscv.multiple_expectations_algorithms.csobol_iscv_rank import (
-        centre_expectations,
-        uncentre_expectations,
-    )
-
-    # Closed expectations of (Y - c)(Y' - c), then E[Y - c], E[(Y - c)^2].
-    centred = np.array([0.3, 0.1, 0.05, 0.4])
-    c = 2.0
-    hat_I = uncentre_expectations(centred, c)
-
-    assert hat_I[-2] == pytest.approx(c + centred[-2])
-    # Variance and closed Sobol variances are those of the centred output.
-    assert hat_I[-1] - hat_I[-2] ** 2 == pytest.approx(centred[-1] - centred[-2] ** 2)
-    np.testing.assert_allclose(hat_I[:-2] - hat_I[-2] ** 2, centred[:-2] - centred[-2] ** 2)
-    np.testing.assert_allclose(uncentre_expectations(centred, 0.0), centred)
-    np.testing.assert_allclose(centre_expectations(hat_I, c), centred)
-
-
-@pytest.mark.slow
-def test_shapley_iscv_centring_runs():
-    from gsa_iscv.experiments.shapley_experiment import (
-        SHAPLEY_ESTIMATOR_KWARGS,
-        SHAPLEY_ESTIMATORS,
-    )
-
-    assert SHAPLEY_ESTIMATORS["iscv_knn_centred"] is ShapleyISCV
-    assert SHAPLEY_ESTIMATOR_KWARGS["iscv_knn_centred"] == {"centring": True}
-
-    test_case = CaseLoader.gaussian_linear()
-    estimator = ShapleyISCV(
-        test_case.get_phi(), test_case.get_input_distr(), N=300, centring=True
-    )
-    indices = estimator.get_indices()
-    assert indices.shape == (test_case.dim,)
-    assert np.all(np.isfinite(indices))
-    assert np.sum(indices) == pytest.approx(1.0)
 
 
 def test_sobol_g_gaussian_indices_are_consistent():
@@ -502,3 +530,37 @@ def test_run_panels_merges_predictions_of_other_runs(tmp_path):
     assert set(panels["first"]) == {"cv_ranks", "is_ranks", "ranks"}
     with pytest.raises(ValueError, match="not the same experiment"):
         gen.run_panels(new, merge=[other])
+
+
+def test_control_variate_fit_is_the_least_squares_solution():
+    from gsa_iscv.multiple_expectations_algorithms.csobol_iscv_rank import (
+        control_variate_fit,
+    )
+
+    rng = np.random.default_rng(0)
+    controls = np.column_stack([rng.gamma(2.0, 0.5, 500), np.ones(500)])
+    values = np.column_stack([3 * controls[:, 0] + rng.normal(size=500)] * 2)
+    estimates, betas = control_variate_fit(values, controls)
+
+    design = np.column_stack([np.ones(500), controls[:, 0] - 1])
+    expected = np.linalg.lstsq(design, values[:, 0], rcond=None)[0]
+    np.testing.assert_allclose([estimates[0], betas[0]], expected)
+    # A constant control brings nothing: plain mean.
+    assert betas[1] == 0
+    assert estimates[1] == pytest.approx(values[:, 1].mean())
+
+
+def test_control_variate_solvers_agree():
+    from gsa_iscv.multiple_expectations_algorithms.csobol_iscv_rank import (
+        control_variate_fit,
+    )
+
+    rng = np.random.default_rng(1)
+    controls = rng.gamma(2.0, 0.5, (400, 3))
+    values = 2 * controls + rng.normal(size=(400, 3))
+    exact = control_variate_fit(values, controls)
+    optim = control_variate_fit(values, controls, solver="optimisation")
+
+    np.testing.assert_allclose(optim, exact, rtol=1e-4)
+    with pytest.raises(ValueError, match="cv_solver"):
+        control_variate_fit(values, controls, solver="bfgs")

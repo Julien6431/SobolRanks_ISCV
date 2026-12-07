@@ -9,3 +9,5 @@ N: ${N}
 n_rep: ${n_rep}
 test_case: ${test_case}
 alphas: g_esp_var
+# Control variate coefficients of IS-CV: exact (least squares) or optimisation.
+cv_solver: exact

@@ -64,7 +64,7 @@ def make_test_case(
             kwargs["a"] = a
         elif dim is not None:
             kwargs["dim"] = dim
-    elif name in {"exp_function", "genz"} and dim is not None:
+    elif name == "exp_function" and dim is not None:
         kwargs["dim"] = dim
     elif name == "fire_spread" and rho is not None:
         kwargs["rho"] = rho

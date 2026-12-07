@@ -20,7 +20,7 @@ def parse_args() -> argparse.Namespace:
         default="cantilever_beam",
         help=(
             "Test case name: cantilever_beam, cantilever_beam_corr, sobol_g, "
-            "exp_function, genz, fire_spread."
+            "exp_function, fire_spread."
         ),
     )
     parser.add_argument(

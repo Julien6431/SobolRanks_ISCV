@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
-from ..methods import Method, Saltelli, SobolISCV, SobolRanks
+from ..methods import Method, Saltelli, SobolISCV, SobolRanks, SobolRanksOptIS
 from ..utils_logger import get_pylogger
 from .base import BaseExperiment
 
@@ -17,6 +17,8 @@ SOBOL_ESTIMATORS = {
     "cv_ranks": SobolISCV,
     # IS only: sample from the Gaussian approximation of g_opt, no CV.
     "is_ranks": SobolISCV,
+    # One optimal IS density per Pick-Freeze expectation E[Y Y^i].
+    "optis_ranks": SobolRanksOptIS,
 }
 
 # Keyword arguments overriding the setup-level kwargs for a given estimator.
@@ -62,6 +64,9 @@ class SobolExperiment(BaseExperiment):
                             "N is too small for pick_freeze with this dimension: "
                             f"computed Saltelli N={N}. Increase N."
                         )
+                elif estimator == "optis_ranks":
+                    # N is its total budget: same 2N as ranks and iscv_ranks.
+                    N = 2 * self.N
                 else:
                     N = self.N
                 for _ in tqdm(range(self.n_rep)):

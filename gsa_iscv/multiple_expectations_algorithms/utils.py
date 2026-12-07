@@ -1,7 +1,7 @@
 import numpy as np
 import openturns as ot
 from scipy.optimize import Bounds, LinearConstraint, minimize
-from sklearn.neighbors import NearestNeighbors
+from scipy.spatial import cKDTree
 
 
 def get_indices(X, subsets="first_order"):
@@ -16,8 +16,7 @@ def get_indices(X, subsets="first_order"):
     elif isinstance(subsets, list):
         indices = np.zeros((N, len(subsets), 2), dtype=int)
         for i, u in enumerate(subsets):
-            nbrs = NearestNeighbors(n_neighbors=2, algorithm="ball_tree").fit(X[:, u])
-            _, indices_u = nbrs.kneighbors(X[:, u])
+            _, indices_u = cKDTree(X[:, u]).query(X[:, u], k=2, workers=-1)
             indices[:, i, :] = indices_u
     else:
         raise ValueError("subsets must be 'first_order' or a list of subsets")

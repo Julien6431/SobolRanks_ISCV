@@ -110,31 +110,47 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
     return g_thetas, g_alpha_star, hat_I, new_input_distr, marginal_esps, marginal_stds
 
 
-def centre_expectations(hat_I, c):
-    """Inverse of :func:`uncentre_expectations`."""
-    hat_I_centred = np.array(hat_I, dtype=float)
-    esp = hat_I_centred[-2]
-    hat_I_centred[:-2] -= 2 * c * esp - c**2
-    hat_I_centred[-2] = esp - c
-    hat_I_centred[-1] -= 2 * c * esp - c**2
-    return hat_I_centred
+def control_variate_fit(values, controls, solver="exact", init=None, tol=1e-15):
+    """Estimates and control variate coefficients, column by column.
 
+    For each column, ``(a, b)`` minimises ``mean((values - b (controls - 1) - a)^2)``,
+    the controls having expectation 1. ``solver`` is either:
 
-def uncentre_expectations(hat_I_centred, c):
-    """Expectations of ``Y`` from those of the centred output ``Y - c``.
-
-    ``hat_I_centred`` holds the closed expectations E[(Y - c)(Y' - c)], then
-    E[Y - c] and E[(Y - c)^2]. Uses E[Y Y'] = E[(Y - c)(Y' - c)] + 2 c E[Y] - c^2
-    and E[Y^2] = E[(Y - c)^2] + 2 c E[Y] - c^2, so that the closed Sobol
-    expectations minus E[Y]^2, and the variance, equal their centred
-    counterparts exactly.
+    - ``"exact"``: this is the linear regression of the values on
+      ``controls - 1``, solved in closed form. A constant control gives ``b = 0``.
+    - ``"optimisation"``: numerical minimisation with ``scipy.optimize.minimize``,
+      started at ``a = b = init`` (zero by default) with tolerance ``tol``. Much
+      slower when there are many columns.
     """
-    hat_I = np.array(hat_I_centred, dtype=float)
-    esp = c + hat_I[-2]
-    hat_I[:-2] += 2 * c * esp - c**2
-    hat_I[-2] = esp
-    hat_I[-1] += 2 * c * esp - c**2
-    return hat_I
+    if solver == "exact":
+        mean_controls = controls.mean(axis=0)
+        deviations = controls - mean_controls
+        sq_norm = np.einsum("ij,ij->j", deviations, deviations)
+        betas = np.divide(
+            np.einsum("ij,ij->j", deviations, values),
+            sq_norm,
+            out=np.zeros_like(sq_norm),
+            where=sq_norm > 1e-300,
+        )
+        return values.mean(axis=0) - betas * (mean_controls - 1), betas
+
+    if solver != "optimisation":
+        raise ValueError(f"cv_solver must be 'exact' or 'optimisation', got {solver!r}")
+
+    nb_columns = values.shape[1]
+    init = np.zeros(nb_columns) if init is None else init
+    estimates = np.zeros(nb_columns)
+    betas = np.zeros(nb_columns)
+    for j in range(nb_columns):
+
+        def objective(x, j=j):
+            a, b = x
+            return np.mean((values[:, j] - b * controls[:, j] + b - a) ** 2)
+
+        estimates[j], betas[j] = minimize(
+            objective, np.array([init[j], init[j]]), tol=tol
+        ).x
+    return estimates, betas
 
 
 def closed_csobol_ISCV_ranks(
@@ -151,17 +167,9 @@ def closed_csobol_ISCV_ranks(
 ):
     """Final IS-CV estimation of the closed Sobol expectations, E[Y] and E[Y^2].
 
-    With ``centring=True``, the expectations are estimated for the output
-    centred on the pilot mean ``c = beta_stars[-2]`` and converted back (see
-    :func:`uncentre_expectations`). The variance and the closed Sobol
-    variances are then no longer differences of nearly equal expectations,
-    which matters when Var(Y) is small compared with E[Y]^2. ``c`` comes from
-    the pilot sample, independent of the final one, so the estimator stays
-    consistent. The returned betas are those of the centred problem.
+    ``cv_solver`` selects how the control variate coefficients are computed,
+    ``"exact"`` (default) or ``"optimisation"``: see :func:`control_variate_fit`.
     """
-    centring = kwargs.get("centring", False)
-    c = float(beta_stars[-2]) if centring else 0.0
-
     X_final = g_alpha_star.getSample(N)
     X_final_np = np.array(X_final)
     if marginal_esps is not None:
@@ -171,7 +179,6 @@ def closed_csobol_ISCV_ranks(
         Y_final = np.array(func(X_final)).flatten()
 
     indices = get_indices(X_final_np, subsets=subsets)
-    Y_final = Y_final - c
 
     if not kwargs.get("control_variates", True):
         # IS-only ablation: plain (self-paired) importance-sampling estimator,
@@ -185,8 +192,6 @@ def closed_csobol_ISCV_ranks(
         )
         extend_YfX = get_extend(indices, W)
         hat_I_final = np.mean(extend_YfX, axis=0)
-        if centring:
-            hat_I_final = uncentre_expectations(hat_I_final, c)
         return hat_I_final, np.zeros_like(hat_I_final)
 
     W, Wc = compute_weights(
@@ -199,30 +204,14 @@ def closed_csobol_ISCV_ranks(
     )
     extend_YfX, extend_hX = get_extend(indices, W, Wc)
 
-    _, nb_esp = extend_YfX.shape
-    tol = kwargs.get("tol", 1e-15)
-    # Starting point: pilot estimates of the expectations actually estimated.
-    init = centre_expectations(beta_stars, c) if centring else beta_stars
-
-    hat_I_final = np.zeros(nb_esp)
-    betas = np.zeros(nb_esp)
-    for j in range(nb_esp):
-
-        def obj_function_j(x, j=j):
-            a, b = x
-            values_final = extend_YfX - b * extend_hX
-            vector = values_final[:, j] + b - a
-            return np.mean(vector**2)
-
-        alpha, beta = minimize(
-            obj_function_j,
-            np.array([init[j], init[j]]),
-            tol=tol,
-        ).x
-        hat_I_final[j] = alpha
-        betas[j] = beta
-    if centring:
-        hat_I_final = uncentre_expectations(hat_I_final, c)
+    hat_I_final, betas = control_variate_fit(
+        extend_YfX,
+        extend_hX,
+        solver=kwargs.get("cv_solver", "exact"),
+        # Starting point of the optimisation: the pilot estimates.
+        init=beta_stars,
+        tol=kwargs.get("tol", 1e-15),
+    )
     return hat_I_final, betas
 
 

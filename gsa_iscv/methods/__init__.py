@@ -1,6 +1,6 @@
 from .base import BaseEstimator, Method
 from .shapley_estimators import MC, MCkNN, ShapleyISCV
-from .sobol_estimators import Saltelli, SobolISCV, SobolRanks
+from .sobol_estimators import Saltelli, SobolISCV, SobolRanks, SobolRanksOptIS
 
 __all__ = [
     "MC",
@@ -11,6 +11,7 @@ __all__ = [
     "ShapleyISCV",
     "SobolISCV",
     "SobolRanks",
+    "SobolRanksOptIS",
 ]
 
 ESTIMATOR_REGISTRY = {
@@ -20,4 +21,5 @@ ESTIMATOR_REGISTRY = {
     "Saltelli": Saltelli,
     "SobolISCV": SobolISCV,
     "SobolRanks": SobolRanks,
+    "SobolRanksOptIS": SobolRanksOptIS,
 }
