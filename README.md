@@ -90,21 +90,9 @@ Reference Shapley effects (MC on the exact Gaussian latent space):
 uv run python scripts/compute_reference_indices.py --test-case cantilever_beam_corr --target shapley --N 1000000
 ```
 
-Then uncomment `reference_file` in `conf/experiment/shapley/cantilever_beam_corr.yaml`
-to draw them on the figures (or redraw an existing run, see [Figures](#figures)).
-
-#### Centred IS-CV
-
-With these correlations Var(Y) is only about 5 % of E[Y]^2, so the variance and
-the closed Sobol variances are differences of nearly equal expectations, and the
-IS-CV estimation errors are amplified. The option `centring=True` of
-`closed_csobol_ISCV_ranks` estimates the expectations of the output centred on
-the pilot mean, then converts them back exactly. The estimator `iscv_knn_centred`
-uses it:
-
-```bash
-uv run -m gsa_iscv.main experiment=shapley/cantilever_beam_corr_centred
-```
+They are drawn on the figures through `reference_file` in
+`conf/experiment/shapley/cantilever_beam_corr.yaml` (to redraw an existing run,
+see [Figures](#figures)).
 
 ### Standardised MC kNN (Shapley)
 
@@ -171,8 +159,20 @@ Available test-case configs are under `gsa_iscv/conf/test_case/`:
 - `cantilever_beam_corr`
 - `sobol_g`
 - `exp_function`
-- `genz`
 - `fire_spread`
+- `fire_spread_latent`
+
+`fire_spread_latent` is the fire spread model written in Gaussian latent
+coordinates, `X_i = F_i^{-1}(Phi(Z_i))`, so that importance sampling draws never
+leave the input domain (the dead fuel moisture is truncated at 0). The
+sensitivity indices are unchanged. `test_case.rho` correlates the latent
+coordinates of the dead fuel moisture and the wind speed (0 by default; the
+reference files are for `rho=0`):
+
+```bash
+uv run -m gsa_iscv.main experiment=sobol/fire_spread_latent
+uv run -m gsa_iscv.main experiment=shapley/fire_spread_latent
+```
 
 Use a test case through the experiment config, for example:
 
@@ -252,6 +252,16 @@ Example:
 ```bash
 uv run -m gsa_iscv.main experiment=sobol/cantilever_beam setup.alphas=g_opt
 ```
+
+## Control Variate Coefficients
+
+`setup.cv_solver` selects how IS-CV computes the control variate coefficients:
+
+- `exact` (default): closed-form least-squares solution.
+- `optimisation`: numerical minimisation with `scipy.optimize.minimize`, much
+  slower when there are many expectations (Shapley effects in dimension 10).
+
+Both solve the same problem and agree up to the optimiser precision.
 
 ## Outputs
 

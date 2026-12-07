@@ -1,0 +1,14 @@
+# @package _global_
+
+# Shapley effects of the fire spread model in its Gaussian latent space. The
+# latent inputs are standard normal, so MC kNN is standardised by construction.
+defaults:
+  - /experiment/shapley: base
+  - /test_case: fire_spread_latent
+
+setup:
+  # Pick-Freeze reference, 10 batches of 10^5 points.
+  reference_file: fire_spread_latent_shapley_N1000000_seed42_batches.npz
+  estimators:
+    - mc_knn_std
+    - iscv_knn

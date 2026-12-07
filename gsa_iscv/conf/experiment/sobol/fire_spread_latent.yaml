@@ -1,0 +1,15 @@
+# @package _global_
+
+# First-order Sobol' indices of the fire spread model in its Gaussian latent
+# space, where no importance sampling draw can leave the input domain.
+defaults:
+  - /experiment/sobol: base
+  - /test_case: fire_spread_latent
+
+setup:
+  # Pick-Freeze reference, 10 batches of 10^6 points (standard errors <= 0.002).
+  reference_file: fire_spread_latent_sobol_first_N10000000_seed42_batches.npz
+  alphas: null
+  estimators:
+    - ranks
+    - iscv_ranks

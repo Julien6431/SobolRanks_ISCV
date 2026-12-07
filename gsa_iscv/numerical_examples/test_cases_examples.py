@@ -1,5 +1,6 @@
 import numpy as np
 import openturns as ot
+from scipy.special import ndtr, ndtri
 
 
 def gaussian_linear(dim=3):
@@ -103,7 +104,7 @@ def fire_spread_phi(x, input_distr):
     if input_distr.computePDF(x) == 0:
         return 0
 
-    delta, sigma, h, rho_p, m_l, m_d, S_t, U, tan_phi, P = x
+    delta, _, h, rho_p, _, _, S_t, U, _, P = x
 
     if delta <= 0:
         return 0
@@ -118,41 +119,7 @@ def fire_spread_phi(x, input_distr):
     if P <= 0:
         return 0
 
-    w_0 = 4.8 / 4.8824 * 1 / (1 + np.exp((15 - delta) / 3.5))
-    w_0 = kg2lb(w_0) * 0.09290272
-
-    delta = m2ft(delta / 100)
-    sigma = 1 / m2ft(0.01 / sigma)
-    rho_p = kg2lb(rho_p) * 28.3167
-    h = 4184 * h / 1055.87 * 0.4235924
-    U = m2ft(U * 10**3) / 60
-
-    Gamma_max = sigma ** (3 / 2) / (495 + 0.0594 * sigma ** (3 / 2))
-    beta_op = 3.348 * sigma ** (-0.8189)
-    A = 133 * sigma ** (-0.7913)
-    theta_star = (301.4 - 305.87 * (m_l - m_d) + 2260 * m_d) / m_l / 2260
-    theta = min(1, max(theta_star, 0))
-    mu_m = np.exp(-7.3 * P * m_d - (7.3 * theta + 2.13) * (1 - P) * m_l)
-    mu_S = min(0.174 * S_t ** (-0.19), 1)
-    C = 7.47 * np.exp(-0.133 * sigma ** (0.55))
-    B = 0.02526 * sigma ** (0.54)
-    E = 0.715 * np.exp(-3.59 * 10 ** (-4) * sigma)
-    w_n = w_0 * (1 - S_t)
-    rho_b = w_0 / delta
-    epsilon = np.exp(-138 / sigma)
-    Q_ig = 130.87 + 1054.43 * m_d
-    beta = rho_b / rho_p
-    Gamma = Gamma_max * (beta / beta_op) ** A * np.exp(A * (1 - beta / beta_op))
-
-    in_exp = (0.792 + 0.681 * sigma ** (0.5)) * (beta + 0.1)
-    in_exp = min(in_exp, 709.78)
-
-    ksi = np.exp(in_exp) / (192 + 0.2595 * sigma)
-    phi_W = C * U**B * (beta / beta_op) ** (-E)
-    phi_S = 5.275 * beta ** (-0.3) * tan_phi**2
-    I_R = Gamma * w_n * h * mu_m * mu_S
-
-    return ft2m((I_R * ksi * (1 + phi_W + phi_S)) / (rho_b * epsilon * Q_ig)) * 100 / 60
+    return fire_spread_rate(np.array(x, dtype=float).reshape((1, -1)))[0]
 
 
 def fire_spread(rho):
@@ -206,6 +173,99 @@ def fire_spread(rho):
     return ot_fire_spread, input_distr
 
 
+def fire_spread_latent_to_inputs(Z):
+    """Inputs of :func:`fire_spread` from Gaussian latent coordinates.
+
+    ``X_i = F_i^{-1}(Phi(Z_i))``, with the marginals of :func:`fire_spread`
+    except the dead fuel moisture, truncated at 0: negative values are rejected
+    in the original model description, and ``Q_ig`` vanishes for one of them.
+    Every point of the latent space gives a point of the input domain.
+    """
+    Z = np.asarray(Z, dtype=float)
+    z = Z.T
+
+    # Normal(mu, sd) truncated to [0, inf), through the survival function.
+    def positive_normal(mu, sd, zi):
+        x = mu - sd * ndtri(ndtr(mu / sd) * ndtr(-zi))
+        return np.maximum(x, 1e-12)  # rounding, far in the lower tail
+
+    delta = np.exp(2.19 + 0.517 * z[0])
+    # LogNormal truncated to [3 / 0.6, inf).
+    lower = (np.log(3 / 0.6) - 3.31) / 0.294
+    sigma = np.exp(3.31 - 0.294 * ndtri(ndtr(-lower) * ndtr(-z[1])))
+    h = np.exp(8.48 + 0.063 * z[2])
+    rho_p = np.exp(-0.592 + 0.219 * z[3])
+    m_l = positive_normal(1.18, 0.377, z[4])
+    m_d = positive_normal(0.19, 0.047, z[5])
+    S_t = positive_normal(0.049, 0.011, z[6])
+    U = 6.9 * np.exp(1.0174 + 0.5569 * z[7])
+    tan_phi = positive_normal(0.38, 0.186, z[8])
+    # LogNormal truncated to (0, 1].
+    upper = (0.0 + 2.19) / 0.64
+    P = np.exp(-2.19 + 0.64 * ndtri(ndtr(upper) * ndtr(z[9])))
+
+    return np.column_stack([delta, sigma, h, rho_p, m_l, m_d, S_t, U, tan_phi, P])
+
+
+def fire_spread_rate(X):
+    """Rate of spread (cm/s) of the Rothermel model, one row of inputs per point."""
+    delta, sigma, h, rho_p, m_l, m_d, S_t, U, tan_phi, P = np.asarray(X).T
+
+    w_0 = 4.8 / 4.8824 * 1 / (1 + np.exp((15 - delta) / 3.5))
+    w_0 = kg2lb(w_0) * 0.09290272
+
+    delta = m2ft(delta / 100)
+    sigma = 1 / m2ft(0.01 / sigma)
+    rho_p = kg2lb(rho_p) * 28.3167
+    h = 4184 * h / 1055.87 * 0.4235924
+    U = m2ft(U * 10**3) / 60
+
+    Gamma_max = sigma ** (3 / 2) / (495 + 0.0594 * sigma ** (3 / 2))
+    beta_op = 3.348 * sigma ** (-0.8189)
+    A = 133 * sigma ** (-0.7913)
+    theta_star = (301.4 - 305.87 * (m_l - m_d) + 2260 * m_d) / m_l / 2260
+    theta = np.clip(theta_star, 0, 1)
+    mu_m = np.exp(-7.3 * P * m_d - (7.3 * theta + 2.13) * (1 - P) * m_l)
+    mu_S = np.minimum(0.174 * S_t ** (-0.19), 1)
+    C = 7.47 * np.exp(-0.133 * sigma ** (0.55))
+    B = 0.02526 * sigma ** (0.54)
+    E = 0.715 * np.exp(-3.59 * 10 ** (-4) * sigma)
+    w_n = w_0 * (1 - S_t)
+    rho_b = w_0 / delta
+    epsilon = np.exp(-138 / sigma)
+    Q_ig = 130.87 + 1054.43 * m_d
+    beta = rho_b / rho_p
+    Gamma = Gamma_max * (beta / beta_op) ** A * np.exp(A * (1 - beta / beta_op))
+
+    in_exp = (0.792 + 0.681 * sigma ** (0.5)) * (beta + 0.1)
+    ksi = np.exp(np.minimum(in_exp, 709.78)) / (192 + 0.2595 * sigma)
+    phi_W = C * U**B * (beta / beta_op) ** (-E)
+    phi_S = 5.275 * beta ** (-0.3) * tan_phi**2
+    I_R = Gamma * w_n * h * mu_m * mu_S
+
+    rate = ft2m((I_R * ksi * (1 + phi_W + phi_S)) / (rho_b * epsilon * Q_ig)) * 100 / 60
+    return np.where(S_t < 1, rate, 0.0)
+
+
+def fire_spread_latent(rho=0):
+    """:func:`fire_spread` written in the Gaussian latent space.
+
+    The inputs are ``Z ~ N(0, R)``, with the correlation ``rho`` between the
+    dead fuel moisture and the wind speed. Each physical input is an increasing
+    function of one coordinate, so the sensitivity indices are unchanged.
+    """
+    dim = 10
+    R = ot.CorrelationMatrix(dim)
+    R[5, 7] = rho
+    input_distr = ot.Normal(ot.Point(dim), ot.Point(dim, 1.0), R)
+
+    def phi_sample(Z):
+        rate = fire_spread_rate(fire_spread_latent_to_inputs(Z))
+        return rate.reshape((-1, 1))
+
+    return ot.PythonFunction(dim, 1, func_sample=phi_sample), input_distr
+
+
 def exp_function(dim=10):
     input_distr = ot.Normal(dim)
 
@@ -213,22 +273,6 @@ def exp_function(dim=10):
         x = np.asarray(x)
         exp_arr = np.exp(-np.arange(dim) / 10)
         return [np.sum(x**2 * exp_arr)]
-
-    ot_f = ot.PythonFunction(dim, 1, f)
-
-    return ot_f, input_distr
-
-
-def genz_function(dim):
-    input_distr = ot.Normal(dim)
-
-    c = 1
-    mu = 2.5 / np.sqrt(dim)
-
-    def f(x):
-        x = np.asarray(x)
-        sum = np.sum(c * (x - mu) ** 2)
-        return [np.exp(-sum)]
 
     ot_f = ot.PythonFunction(dim, 1, f)
 

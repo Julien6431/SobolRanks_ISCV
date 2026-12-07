@@ -42,9 +42,6 @@ METHODS = {
     "optis_ranks": {"label": "Ranks optimal IS", "color": "#A23B72"},
     # Shapley estimators
     "iscv_knn": {"label": "IS-CV kNN", "color": "#2878B5"},
-    # Separated from its blue and teal neighbours (iscv_knn, mc_knn), but too
-    # close to the red of cv_knn: not meant to be drawn with the ablations.
-    "iscv_knn_centred": {"label": "IS-CV kNN (centred)", "color": "#A23B72"},
     "cv_knn": {"label": "CV kNN only", "color": "#C8443F"},
     "is_knn": {"label": "IS kNN only", "color": "#B8860B"},
     "mc_knn_std": {"label": "MC kNN (standardised)", "color": "#8F4F1C"},

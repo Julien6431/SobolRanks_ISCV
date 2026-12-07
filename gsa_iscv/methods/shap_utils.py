@@ -1,7 +1,7 @@
 import numpy as np
 import openturns as ot
+from scipy.spatial import cKDTree
 from scipy.special import ndtr
-from sklearn.neighbors import NearestNeighbors
 
 
 def csobol_PF_gd(u, X, Y, Nu=None):
@@ -10,8 +10,8 @@ def csobol_PF_gd(u, X, Y, Nu=None):
         Nu = N
 
     indices = np.random.choice(range(N), replace=True, size=Nu)
-    nbrs = NearestNeighbors(n_neighbors=2, algorithm="ball_tree").fit(X[:, u])
-    _, knn_indices = nbrs.kneighbors(X[:, u][indices])
+    # Exact 2 nearest neighbours of each point (itself included), on all cores.
+    _, knn_indices = cKDTree(X[:, u]).query(X[:, u][indices], k=2, workers=-1)
 
     Y_knn = Y[knn_indices]
     PF = np.prod(Y_knn, axis=1)
