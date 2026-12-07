@@ -104,6 +104,16 @@ pre-processing as IS-CV:
 uv run -m gsa_iscv.main experiment=shapley/cantilever_beam_knn_std
 ```
 
+### One Optimal Density per Index (Sobol)
+
+`optis_ranks` estimates the first-order indices with one importance sampling
+density per index, learned on half of the `2N` evaluations; the other half is
+split between these densities:
+
+```bash
+uv run -m gsa_iscv.main experiment=sobol/cantilever_beam 'setup.estimators=[optis_ranks]'
+```
+
 ### IS-CV Component Ablation
 
 At equal budget (`2N` evaluations), two ablations of IS-CV are available:
@@ -167,12 +177,17 @@ coordinates, `X_i = F_i^{-1}(Phi(Z_i))`, so that importance sampling draws never
 leave the input domain (the dead fuel moisture is truncated at 0). The
 sensitivity indices are unchanged. `test_case.rho` correlates the latent
 coordinates of the dead fuel moisture and the wind speed (0 by default; the
-reference files are for `rho=0`):
+reference values are for `rho=0`):
 
 ```bash
 uv run -m gsa_iscv.main experiment=sobol/fire_spread_latent
 uv run -m gsa_iscv.main experiment=shapley/fire_spread_latent
 ```
+
+Their Pick-Freeze reference values, with standard errors, are computed by
+`scripts/compute_fire_spread_references.py --target sobol_first` (or `shapley`).
+The first-order Sobol file is committed; the Shapley one is not, as 10^6 points
+leave standard errors up to 0.009 (use `--batch-size 1000000`).
 
 Use a test case through the experiment config, for example:
 

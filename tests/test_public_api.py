@@ -280,6 +280,20 @@ def test_fire_spread_latent_matches_the_physical_model():
     assert np.isfinite(np.array(latent.get_phi()(far))).all()
 
 
+def test_fire_spread_shapley_reference_batches_sum_to_one():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).parents[1] / "scripts/compute_fire_spread_references.py"
+    spec = importlib.util.spec_from_file_location("fire_references", path)
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+
+    values, error = script.compute("shapley", 200, batches=2)
+    assert values.shape == error.shape == (10,)
+    assert values.sum() == pytest.approx(1.0)
+
+
 def test_ablation_estimators_are_registered():
     from gsa_iscv.experiments.shapley_experiment import (
         SHAPLEY_ESTIMATOR_KWARGS,
