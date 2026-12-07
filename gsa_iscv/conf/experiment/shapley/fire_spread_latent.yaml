@@ -7,10 +7,10 @@ defaults:
   - /test_case: fire_spread_latent
 
 setup:
-  # No reference values are committed yet. Compute them with
+  # Pick-Freeze reference, 10 batches of 10^5 points: standard errors up to
+  # 0.009. A more precise one:
   #   uv run python scripts/compute_fire_spread_references.py --target shapley --batch-size 1000000
-  # then set:
-  # reference_file: fire_spread_latent_shapley_N10000000_seed42_batches.npz
+  reference_file: fire_spread_latent_shapley_N1000000_seed42_batches.npz
   estimators:
     - mc_knn_std
     - iscv_knn

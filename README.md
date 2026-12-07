@@ -186,8 +186,8 @@ uv run -m gsa_iscv.main experiment=shapley/fire_spread_latent
 
 Their Pick-Freeze reference values, with standard errors, are computed by
 `scripts/compute_fire_spread_references.py --target sobol_first` (or `shapley`).
-The first-order Sobol file is committed; the Shapley one is not, as 10^6 points
-leave standard errors up to 0.009 (use `--batch-size 1000000`).
+Both files are committed. The Shapley one, with 10^6 points, still has standard
+errors up to 0.009: use `--batch-size 1000000` for a more precise one.
 
 Use a test case through the experiment config, for example:
 
