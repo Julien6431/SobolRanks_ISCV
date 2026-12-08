@@ -6,15 +6,19 @@ correlates the latent coordinates of the dead fuel moisture and the wind speed
 (0 by default):
 
     uv run python scripts/compute_fire_spread_references.py --target sobol_first
+    uv run python scripts/compute_fire_spread_references.py --target sobol_total
     uv run python scripts/compute_fire_spread_references.py --target shapley \
         --batch-size 1000000
     uv run python scripts/compute_fire_spread_references.py --target shapley \
         --rho -0.8
 
-The defaults of ``--batch-size`` (10^6 for first-order Sobol' indices, 10^5 for
-Shapley effects, 10 batches) give files named after the total sample size. Allow
-about 3 minutes for the former and 20 minutes for the latter; Shapley effects
-with 10^6 points per batch take about ten times longer.
+``sobol_total`` gives the first-order then the total-order indices (Jansen
+estimator), from the same model evaluations, for independent inputs only.
+
+The defaults of ``--batch-size`` (10^6 for Sobol' indices, 10^5 for Shapley
+effects, 10 batches) give files named after the total sample size. Allow about
+3 minutes for the former and 20 minutes for the latter; Shapley effects with
+10^6 points per batch take about ten times longer.
 """
 
 import argparse
@@ -32,7 +36,7 @@ from gsa_iscv.numerical_examples.test_cases_examples import (
 
 DIM = 10
 M_D, U = 5, 7  # dead fuel moisture and wind speed, correlated by rho
-DEFAULT_BATCH_SIZE = {"sobol_first": 10**6, "shapley": 10**5}
+DEFAULT_BATCH_SIZE = {"sobol_first": 10**6, "sobol_total": 10**6, "shapley": 10**5}
 
 
 def correlate(E, rho):
@@ -78,12 +82,14 @@ def batch_indices(target, n, rng, rho=0.0):
     yA_c, yB_c = yA - mean, yB - mean
     cache = {}
 
-    if target == "sobol_first":
-        values = np.zeros(DIM)
+    if target in ("sobol_first", "sobol_total"):
+        # X_i of B, the others of A: shares X_i with B, X_{-i} with A.
+        first, total = np.zeros(DIM), np.zeros(DIM)
         for i in range(DIM):
-            X = mixed_inputs((i,), B, A, rho, cache)
-            values[i] = np.mean(yB_c * (fire_spread_rate(X) - mean - yA_c)) / var
-        return values
+            y = fire_spread_rate(mixed_inputs((i,), B, A, rho, cache))
+            first[i] = np.mean(yB_c * (y - mean - yA_c)) / var
+            total[i] = 0.5 * np.mean((yA - y) ** 2) / var
+        return first if target == "sobol_first" else np.concatenate([first, total])
 
     closed = {}
     for k in range(1, DIM):
@@ -122,15 +128,23 @@ def main():
     args = parser.parse_args()
     if args.batches < 2:
         parser.error("--batches must be at least 2")
+    if args.target == "sobol_total" and args.rho:
+        # The total-order indices would need X_i drawn given X_{-i}.
+        parser.error("--target sobol_total requires independent inputs (--rho 0)")
 
     batch_size = args.batch_size or DEFAULT_BATCH_SIZE[args.target]
     values, error = compute(
         args.target, batch_size, args.batches, args.seed, verbose=True, rho=args.rho
     )
     total = batch_size * args.batches
-    prefix = "S" if args.target == "sobol_first" else "Sh"
-    columns = np.array([f"{prefix}{i}" for i in range(1, DIM + 1)])
-    key = "sobol_first" if args.target == "sobol_first" else "shapley"
+    indices = range(1, DIM + 1)
+    if args.target == "shapley":
+        columns = np.array([f"Sh{i}" for i in indices])
+    else:
+        columns = np.array([f"S{i}" for i in indices])
+        if args.target == "sobol_total":
+            columns = np.concatenate([columns, [f"ST{i}" for i in indices]])
+    key = args.target
     tag = f"_rho{args.rho:g}" if args.rho else ""
     path = REF_VALUES_DIR / (
         f"fire_spread_latent{tag}_{args.target}_N{total}_seed{args.seed}_batches.npz"
