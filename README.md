@@ -307,7 +307,7 @@ separation.
 |---|---|
 | first-order Sobol | `<case>_first_order.pdf` |
 | first- and total-order Sobol | `<case>_sobol_combined.pdf` (both orders on one axis) |
-| Shapley with `mc` | `<case>_shapley_combined.pdf` (all methods, then without MC) |
+| Shapley with `mc` | `<case>_shapley_combined.pdf` (all methods, then without Pick-Freeze) |
 | Shapley without `mc` | `<case>_shapley.pdf` |
 
 The reference line comes from `setup.reference_file`, an .npz written by

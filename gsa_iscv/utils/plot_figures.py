@@ -44,9 +44,9 @@ METHODS = {
     "iscv_knn": {"label": "IS-CV kNN", "color": "#2878B5"},
     "cv_knn": {"label": "CV kNN only", "color": "#C8443F"},
     "is_knn": {"label": "IS kNN only", "color": "#B8860B"},
-    "mc_knn_std": {"label": "MC kNN (standardised)", "color": "#8F4F1C"},
+    "mc_knn_std": {"label": "Pick–Freeze kNN", "color": "#8F4F1C"},
     "mc_knn": {"label": "MC kNN", "color": "#29978C"},
-    "mc": {"label": "MC", "color": "#D88030"},
+    "mc": {"label": "Pick–Freeze", "color": "#D88030"},
 }
 
 TEMPLATES = {
@@ -306,7 +306,7 @@ def draw_sobol(first, total, *, methods=None, font_scale=FONT_SCALE):
 
 
 def draw_shapley(full, zoom, *, methods=None, font_scale=FONT_SCALE):
-    """Shapley effects with all methods (top) and without MC (bottom)."""
+    """Shapley effects with all methods (top) and without Pick-Freeze (bottom)."""
     configure_figure_style()
     template = TEMPLATES["shapley"]
     fig, axes = plt.subplots(2, 1, figsize=(13.5, 9.5), sharex=True)
@@ -315,7 +315,7 @@ def draw_shapley(full, zoom, *, methods=None, font_scale=FONT_SCALE):
                            show_legend=False, ylabel_suffix=" (all methods)",
                            font_scale=font_scale)
     _, zoom_count = render(zoom, template, methods=methods, ax=axes[1],
-                           show_legend=False, ylabel_suffix=" (without MC)",
+                           show_legend=False, ylabel_suffix=" (without Pick–Freeze)",
                            font_scale=font_scale)
     handles = method_handles(full, methods)
     if REFERENCE_KEY in full:
