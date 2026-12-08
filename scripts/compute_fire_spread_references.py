@@ -1,11 +1,15 @@
-"""Pick-Freeze reference indices of the fire spread model, independent inputs.
+r"""Pick-Freeze reference indices of the fire spread model.
 
-The vectorised latent model (``fire_spread_latent``, rho=0) is evaluated in
-batches, which also gives the standard error of each reference value:
+The vectorised latent model (``fire_spread_latent``) is evaluated in batches,
+which also gives the standard error of each reference value. ``--rho``
+correlates the latent coordinates of the dead fuel moisture and the wind speed
+(0 by default):
 
     uv run python scripts/compute_fire_spread_references.py --target sobol_first
     uv run python scripts/compute_fire_spread_references.py --target shapley \
         --batch-size 1000000
+    uv run python scripts/compute_fire_spread_references.py --target shapley \
+        --rho -0.8
 
 The defaults of ``--batch-size`` (10^6 for first-order Sobol' indices, 10^5 for
 Shapley effects, 10 batches) give files named after the total sample size. Allow
@@ -27,43 +31,75 @@ from gsa_iscv.numerical_examples.test_cases_examples import (
 )
 
 DIM = 10
+M_D, U = 5, 7  # dead fuel moisture and wind speed, correlated by rho
 DEFAULT_BATCH_SIZE = {"sobol_first": 10**6, "shapley": 10**5}
 
 
-def batch_indices(target, n, rng):
+def correlate(E, rho):
+    """Latent sample ``N(0, R)`` from independent standard normals ``E``."""
+    Z = E.copy()
+    Z[:, U] = rho * E[:, M_D] + np.sqrt(1 - rho**2) * E[:, U]
+    return Z
+
+
+class Sample:
+    """One latent sample: its noise, coordinates, inputs and outputs."""
+
+    def __init__(self, n, rho, rng):
+        self.E = rng.standard_normal((n, DIM))
+        self.Z = correlate(self.E, rho)
+        self.X = fire_spread_latent_to_inputs(self.Z)
+
+
+def mixed_inputs(u, kept, other, rho, cache):
+    """Inputs with ``X_u`` of ``kept`` and the others drawn given ``X_u``.
+
+    The other inputs come from ``other``, independent of ``kept``, except the
+    partner of a correlated input in ``u``, drawn from its conditional law.
+    """
+    X = other.X.copy()
+    X[:, u] = kept.X[:, u]
+    for i, j in ((M_D, U), (U, M_D)):
+        if rho and i in u and j not in u:
+            if j not in cache:
+                Z = other.Z.copy()
+                Z[:, j] = rho * kept.Z[:, i] + np.sqrt(1 - rho**2) * other.E[:, j]
+                cache[j] = fire_spread_latent_to_inputs(Z)[:, j]
+            X[:, j] = cache[j]
+    return X
+
+
+def batch_indices(target, n, rng, rho=0.0):
     """One independent Pick-Freeze estimate of the indices, from ``n`` points."""
-    # Independent inputs: the physical columns of two samples can be mixed.
-    XA = fire_spread_latent_to_inputs(rng.standard_normal((n, DIM)))
-    XB = fire_spread_latent_to_inputs(rng.standard_normal((n, DIM)))
-    yA, yB = fire_spread_rate(XA), fire_spread_rate(XB)
+    A, B = Sample(n, rho, rng), Sample(n, rho, rng)
+    yA, yB = fire_spread_rate(A.X), fire_spread_rate(B.X)
     mean = 0.5 * (yA.mean() + yB.mean())
     var = np.var(np.concatenate([yA, yB]))
     yA_c, yB_c = yA - mean, yB - mean
+    cache = {}
 
     if target == "sobol_first":
         values = np.zeros(DIM)
         for i in range(DIM):
-            X = XA.copy()
-            X[:, i] = XB[:, i]
+            X = mixed_inputs((i,), B, A, rho, cache)
             values[i] = np.mean(yB_c * (fire_spread_rate(X) - mean - yA_c)) / var
         return values
 
     closed = {}
     for k in range(1, DIM):
         for u in combinations(range(DIM), k):
-            X = XB.copy()
-            X[:, u] = XA[:, u]
+            X = mixed_inputs(u, A, B, rho, cache)
             closed[u] = np.mean(yA_c * (fire_spread_rate(X) - yB))
     return _shapley_from_closed(DIM, var, lambda u: closed[tuple(int(i) for i in u)])
 
 
-def compute(target, batch_size, batches=10, seed=42, verbose=False):
+def compute(target, batch_size, batches=10, seed=42, verbose=False, rho=0.0):
     """Mean of the batch estimates and its standard error."""
     rng = np.random.default_rng(seed)
     estimates = []
     start = time.time()
     for b in range(batches):
-        estimates.append(batch_indices(target, batch_size, rng))
+        estimates.append(batch_indices(target, batch_size, rng, rho))
         if verbose:
             print(
                 f"batch {b + 1}/{batches} {time.time() - start:.0f}s",
@@ -82,20 +118,22 @@ def main():
     parser.add_argument("--batch-size", type=int, help="Points per batch")
     parser.add_argument("--batches", type=int, default=10)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--rho", type=float, default=0.0, help="Latent correlation")
     args = parser.parse_args()
     if args.batches < 2:
         parser.error("--batches must be at least 2")
 
     batch_size = args.batch_size or DEFAULT_BATCH_SIZE[args.target]
     values, error = compute(
-        args.target, batch_size, args.batches, args.seed, verbose=True
+        args.target, batch_size, args.batches, args.seed, verbose=True, rho=args.rho
     )
     total = batch_size * args.batches
     prefix = "S" if args.target == "sobol_first" else "Sh"
     columns = np.array([f"{prefix}{i}" for i in range(1, DIM + 1)])
     key = "sobol_first" if args.target == "sobol_first" else "shapley"
+    tag = f"_rho{args.rho:g}" if args.rho else ""
     path = REF_VALUES_DIR / (
-        f"fire_spread_latent_{args.target}_N{total}_seed{args.seed}_batches.npz"
+        f"fire_spread_latent{tag}_{args.target}_N{total}_seed{args.seed}_batches.npz"
     )
     np.savez_compressed(
         path,
@@ -104,7 +142,7 @@ def main():
         N=total,
         seed=args.seed,
         dim=DIM,
-        rho=0.0,
+        rho=args.rho,
         values=values,
         columns=columns,
         standard_error=error,
