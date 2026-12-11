@@ -10,6 +10,11 @@ This repository contains Python code for variance-based global sensitivity analy
 
 The project provides numerical test cases, estimator implementations, and Hydra-based experiment automation.
 
+It accompanies the article *Variance-reduced estimation of global sensitivity
+indices from a common input-output sample using importance sampling and
+control variates*, whose numerical experiments it reproduces (see
+[Citation](#citation)).
+
 ## Installation
 
 The recommended environment manager is `uv`.
@@ -408,6 +413,14 @@ tests/                                   public API and regression tests
 - The OpenTURNS rank-based Sobol estimator supports first-order indices only.
 - Total-order IS-CV experiments can be slow because they involve nearest-neighbour searches, OpenTURNS PDF evaluations, and optimization steps.
 - Results in `logs/` are ignored by Git.
+
+## Citation
+
+If you use this code, please cite the article:
+
+```bibtex
+% BibTeX entry to be added
+```
 
 ## License
 
