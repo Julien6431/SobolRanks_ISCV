@@ -67,8 +67,6 @@ def learn_parameters(func, input_distr, N, subsets, **kwargs):
             alpha0 = (np.sqrt(weights) * hat_I)[-2:]
 
         elif alphas == "random_submix":
-            # prob = (np.sqrt(weights) * hat_I)[:-2]
-            # prob = np.sum(prob)
             rdn_ind = np.random.choice(range(nb_esp - 2), replace=False, size=10)
             g_mixture = [g_thetas[i] for i in rdn_ind] + g_thetas[-2:]
             alpha0 = (np.sqrt(weights) * hat_I)[np.append(rdn_ind, [-2, -1])]

@@ -96,7 +96,7 @@ see [Figures](#figures)).
 
 ### Standardised MC kNN (Shapley)
 
-`mc_knn_std` is the MC kNN baseline run on inputs standardised with the
+`mc_knn_std` (Pick-Freeze kNN in the figures) is the MC kNN baseline run on inputs standardised with the
 theoretical marginal means and standard deviations, i.e. the same
 pre-processing as IS-CV:
 
@@ -332,7 +332,17 @@ regenerated with:
 uv run python scripts/figures/generate_global_sobol_comparisons.py [--model sobol_g]
 ```
 
-The run pairs are listed in `RUN_PAIRS` inside the script. Ghostscript
+The run pairs are listed in `RUN_PAIRS` inside the script. The other article
+figures (fire spread Sobol comparison, Shapley effects of the fire spread
+model, of the additive quadratic function in dimension 10 and of the
+g-function) are regenerated, from the runs listed at the top of the script,
+with:
+
+```bash
+uv run python scripts/figures/generate_article_figures.py
+```
+
+Ghostscript
 (`rungs`, `gswin64c` or `gs`, used for tight cropping) and `pdffonts` (poppler,
 used for the embedded-font checks) must be on the `PATH`. Without Ghostscript,
 experiment figures fall back to Matplotlib's tight bounding box.
