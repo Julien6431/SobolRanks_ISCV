@@ -99,6 +99,15 @@ def m2ft(x):
     return 3.28083 * x
 
 
+# Bounds (cm^-1) of the surface-area-to-volume ratio sigma of the fuel particles.
+# The lower one keeps the diameters below 6 mm. The upper one is not in Song et
+# al. (2016): without it the output has no finite moment, because the model grows
+# like exp(c * sqrt(sigma)) with a lognormal sigma. It must stay below about 174,
+# where the model starts growing exponentially with the packing ratio.
+FIRE_SIGMA_MIN = 3 / 0.6
+FIRE_SIGMA_MAX = 100.0
+
+
 def fire_spread_phi(x, input_distr):
 
     if input_distr.computePDF(x) == 0:
@@ -128,7 +137,7 @@ def fire_spread(rho):
 
     distr_delta = ot.LogNormal(2.19, 0.517)
     distr_sigma = ot.TruncatedDistribution(
-        ot.LogNormal(3.31, 0.294), 3 / 0.6, ot.TruncatedDistribution.LOWER
+        ot.LogNormal(3.31, 0.294), FIRE_SIGMA_MIN, FIRE_SIGMA_MAX
     )
     distr_h = ot.LogNormal(8.48, 0.063)
     distr_rho_p = ot.LogNormal(-0.592, 0.219)
@@ -190,9 +199,12 @@ def fire_spread_latent_to_inputs(Z):
         return np.maximum(x, 1e-12)  # rounding, far in the lower tail
 
     delta = np.exp(2.19 + 0.517 * z[0])
-    # LogNormal truncated to [3 / 0.6, inf).
-    lower = (np.log(3 / 0.6) - 3.31) / 0.294
-    sigma = np.exp(3.31 - 0.294 * ndtri(ndtr(-lower) * ndtr(-z[1])))
+    # LogNormal truncated to [FIRE_SIGMA_MIN, FIRE_SIGMA_MAX], through the survival
+    # function.
+    sf_min = ndtr((3.31 - np.log(FIRE_SIGMA_MIN)) / 0.294)
+    sf_max = ndtr((3.31 - np.log(FIRE_SIGMA_MAX)) / 0.294)
+    sf = sf_max + (sf_min - sf_max) * ndtr(-z[1])
+    sigma = np.clip(np.exp(3.31 - 0.294 * ndtri(sf)), FIRE_SIGMA_MIN, FIRE_SIGMA_MAX)
     h = np.exp(8.48 + 0.063 * z[2])
     rho_p = np.exp(-0.592 + 0.219 * z[3])
     m_l = positive_normal(1.18, 0.377, z[4])

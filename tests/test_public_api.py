@@ -259,6 +259,8 @@ def test_fire_spread_latent_matches_the_physical_model():
     from scipy.special import ndtr
 
     from gsa_iscv.numerical_examples.test_cases_examples import (
+        FIRE_SIGMA_MAX,
+        FIRE_SIGMA_MIN,
         fire_spread,
         fire_spread_latent_to_inputs,
     )
@@ -278,6 +280,15 @@ def test_fire_spread_latent_matches_the_physical_model():
     # Even far in the tails, the points stay in the domain.
     far = np.random.default_rng(1).normal(scale=4.0, size=(1000, 10))
     assert np.isfinite(np.array(latent.get_phi()(far))).all()
+    # sigma is truncated on both sides, so that the output has finite moments.
+    ends = np.zeros((2, 10))
+    ends[:, 1] = -40, 40
+    np.testing.assert_allclose(
+        fire_spread_latent_to_inputs(ends)[:, 1], [FIRE_SIGMA_MIN, FIRE_SIGMA_MAX]
+    )
+    sigma = input_distr.getMarginal(1).getRange()
+    assert sigma.getLowerBound()[0] == pytest.approx(FIRE_SIGMA_MIN)
+    assert sigma.getUpperBound()[0] == pytest.approx(FIRE_SIGMA_MAX)
 
 
 def test_fire_spread_shapley_reference_batches_sum_to_one():
