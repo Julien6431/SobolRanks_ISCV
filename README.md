@@ -420,7 +420,12 @@ tests/                                   public API and regression tests
 If you use this code, please cite the article:
 
 ```bibtex
-% BibTeX entry to be added
+@article{demange2026variance,
+  title={Variance-reduced estimation of global sensitivity indices from a common input-output sample using importance sampling and control variates},
+  author={Julien Demange-Chryst and Haythem Boucharif},
+  journal={arXiv preprint arXiv:2612.24598},
+  year={2026}
+}
 ```
 
 ## License
